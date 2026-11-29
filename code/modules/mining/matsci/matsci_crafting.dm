@@ -1,5 +1,7 @@
 // Crafting with procgen sheets. Every procgen sheet can make blacksmithing parts;
 // glass-primary materials can also make windows, windoors, table doors and glass floor tiles.
+// There's no reinforced procgen glass sheet: reinforced things take sheets plus rods, the same totals as making them
+// from reinforced glass (a sheet and a rod per reinforced glass sheet).
 // None of this needs the material to be researched.
 
 var/list/datum/stack_recipe/matsci_sheet_recipes_cache
@@ -12,9 +14,11 @@ var/list/datum/stack_recipe/matsci_glass_sheet_recipes_cache
 			matsci_glass_sheet_recipes_cache = list(
 				new/datum/stack_recipe/matsci("window", /obj/structure/window/procgen/loose, 1, time = 10, on_floor = TRUE),
 				new/datum/stack_recipe/matsci("full window", /obj/structure/window/full/procgen/loose, 2, time = 10, on_floor = TRUE),
-				new/datum/stack_recipe/matsci("windoor", /obj/structure/windoor_assembly/procgen, 5, time = 10, start_unanchored = TRUE, on_floor = TRUE),
-				new/datum/stack_recipe/table_door/matsci("table door", /obj/machinery/door/table/glass/procgen, 2, one_per_turf = TRUE, on_floor = TRUE),
-				new/datum/stack_recipe/matsci("glass tile", /obj/item/stack/tile/rglass/procgen, 1, time = 2, on_floor = TRUE),
+				new/datum/stack_recipe/matsci("reinforced window", /obj/structure/window/procgen/reinforced/loose, 1, other_reqs = list(/obj/item/stack/rods = 1), time = 10, on_floor = TRUE),
+				new/datum/stack_recipe/matsci("reinforced full window", /obj/structure/window/full/procgen/reinforced/loose, 2, other_reqs = list(/obj/item/stack/rods = 2), time = 10, on_floor = TRUE),
+				new/datum/stack_recipe/matsci("windoor", /obj/structure/windoor_assembly/procgen, 5, other_reqs = list(/obj/item/stack/rods = 5), time = 10, start_unanchored = TRUE, on_floor = TRUE),
+				new/datum/stack_recipe/table_door/matsci("table door", /obj/machinery/door/table/glass/procgen, 2, other_reqs = list(/obj/item/stack/rods = 2), one_per_turf = TRUE, on_floor = TRUE),
+				new/datum/stack_recipe/matsci("glass tile", /obj/item/stack/tile/rglass/procgen, 1, other_reqs = list(/obj/item/stack/rods = 1), time = 2, on_floor = TRUE),
 				null,
 				blacksmithing_recipes,
 				)

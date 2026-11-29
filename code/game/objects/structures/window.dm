@@ -34,6 +34,7 @@ var/list/one_way_windows
 	var/mutable_appearance/damage_overlay
 	var/image/oneway_overlay
 	var/cracked_base = "crack"
+	var/smoothing_icon = 'icons/obj/structures/window.dmi' //Icon file for directional windows' smoothed sprites and corner masks
 
 	var/fire_temp_threshold = 800
 	var/fire_volume_mod = 100
@@ -73,10 +74,10 @@ var/list/one_way_windows
 	if(anchored && density)
 		icon_state = "[base_state][..()]"
 		if(!is_fulltile)
-			var/icon/I = new('icons/obj/structures/window.dmi', icon_state, dir)
+			var/icon/I = new(smoothing_icon, icon_state, dir)
 			var/cmasknumber = findSmoothingOnTurf()
 			if(cmasknumber)
-				var/icon/mask = new('icons/obj/structures/window.dmi', "cmask[cmasknumber]", dir)
+				var/icon/mask = new(smoothing_icon, "cmask[cmasknumber]", dir)
 				I.Blend(mask, ICON_OVERLAY)
 				I.SwapColor(rgb(0, 255, 0, 255), rgb(0, 0, 0, 0))
 			icon = I

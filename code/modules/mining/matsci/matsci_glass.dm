@@ -1,5 +1,6 @@
 // Glass made from glass-primary procgen materials: windows, windoors, table doors and glass floors.
-// Each is a /procgen subtype of the normal glass type. Health is the normal type's health times the material's
+// Each is a /procgen subtype of the normal glass type. They use greyscale copies of the glass sprites
+// (icons/obj/matsci/glass.dmi) so the material's colour tints them fully. Health is the normal type's health times the material's
 // armor and quality relative to glass. Breaking one drops a shard of the material, which welds back into a sheet.
 
 /proc/matsci_glass_health_mult(var/datum/material/M)
@@ -31,6 +32,7 @@
 	O.color = M.color
 	O.maxHealth = max(1, round(initial(O.health) * matsci_glass_health_mult(M), 1))
 	O.health = O.maxHealth
+	matsci_structure_traits(O, M)
 
 /proc/matsci_spawn_shard(var/atom/loc, var/datum/material/procgen/M)
 	if(istype(M))
@@ -80,6 +82,7 @@
 		starting_materials = list()
 		starting_materials[mat_id] = M.cc_per_sheet
 	..(loc)
+	matsci_attach_material_traits(src)
 
 /obj/item/weapon/shard/procgen/attackby(obj/item/weapon/W, mob/user)
 	if(iswelder(W))
@@ -108,6 +111,13 @@
 	var/datum/material/procgen/M = W.material_type
 	if(istype(M))
 		drop_material_stack(M.sheettype, T, W.sheetamount, M.id, user)
+	if(W.reinforced)
+		drop_stack(/obj/item/stack/rods, T, W.sheetamount, user)
+
+/proc/matsci_window_break(var/obj/structure/window/W)
+	. = matsci_spawn_shard(W.loc, W.material_type)
+	if(W.reinforced)
+		new /obj/item/stack/rods(W.loc, W.sheetamount)
 
 /proc/matsci_window_smart_toggle(var/obj/structure/window/W)
 	if(W.opacity)
@@ -119,9 +129,29 @@
 	return W.opacity
 
 /obj/structure/window/procgen
+	icon = 'icons/obj/matsci/glass.dmi'
+	smoothing_icon = 'icons/obj/matsci/glass.dmi'
 	var/is_self_repairing = FALSE
 
 /obj/structure/window/procgen/loose
+	anchored = 0
+	d_state = 0
+
+// Reinforced procgen windows: a sheet and a rod for each reinforced glass sheet the normal one takes.
+// Subtypes of the procgen windows (not of the normal reinforced windows), with the reinforced windows' vars.
+/obj/structure/window/procgen/reinforced
+	name = "reinforced window"
+	desc = "A window with a rod matrix. It looks more solid than the average window."
+	icon_state = "rwindow0"
+	base_state = "rwindow"
+	health = 40
+	d_state = 3 // WINDOWSECURE (window.dm undefines it)
+	reinforced = 1
+	penetration_dampening = 3
+	disperse_coeff = 0.8
+	dmg_threshold = 5
+
+/obj/structure/window/procgen/reinforced/loose
 	anchored = 0
 	d_state = 0
 
@@ -132,7 +162,7 @@
 	matsci_window_drop_sheets(src, T, user)
 
 /obj/structure/window/procgen/spawnBrokenPieces()
-	return matsci_spawn_shard(loc, material_type)
+	return matsci_window_break(src)
 
 /obj/structure/window/procgen/smart_toggle()
 	return matsci_window_smart_toggle(src)
@@ -155,9 +185,27 @@
 		processing_objects -= src
 
 /obj/structure/window/full/procgen
+	icon = 'icons/obj/matsci/glass.dmi'
+	smoothing_icon = 'icons/obj/matsci/glass.dmi'
 	var/is_self_repairing = FALSE
 
 /obj/structure/window/full/procgen/loose
+	anchored = 0
+	d_state = 0
+
+/obj/structure/window/full/procgen/reinforced
+	name = "reinforced window"
+	desc = "A window with a rod matrix. It looks more solid than the average window."
+	icon_state = "frwindow0"
+	base_state = "frwindow"
+	health = 40
+	penetration_dampening = 3
+	d_state = 3 // WINDOWSECURE (window.dm undefines it)
+	reinforced = 1
+	disperse_coeff = 0.8
+	dmg_threshold = 5
+
+/obj/structure/window/full/procgen/reinforced/loose
 	anchored = 0
 	d_state = 0
 
@@ -168,7 +216,7 @@
 	matsci_window_drop_sheets(src, T, user)
 
 /obj/structure/window/full/procgen/spawnBrokenPieces()
-	return matsci_spawn_shard(loc, material_type)
+	return matsci_window_break(src)
 
 /obj/structure/window/full/procgen/smart_toggle()
 	return matsci_window_smart_toggle(src)
@@ -193,6 +241,7 @@
 // Windoors
 
 /obj/structure/windoor_assembly/procgen
+	icon = 'icons/obj/matsci/glass.dmi'
 	windoor_type = /obj/machinery/door/window/procgen
 	secure_type = /obj/machinery/door/window/procgen/secure
 
@@ -218,6 +267,7 @@
 	var/datum/material/procgen/M = material_type
 	if(istype(M))
 		drop_material_stack(M.sheettype, loc, amount, M.id)
+	drop_stack(/obj/item/stack/rods, loc, amount) // Made with a rod per sheet
 
 /obj/structure/windoor_assembly/procgen/make_windoor(var/mob/user)
 	var/obj/machinery/door/window/windoor = ..()
@@ -231,6 +281,7 @@
 	matsci_examine_material(user, material_type)
 
 /obj/machinery/door/window/procgen
+	icon = 'icons/obj/matsci/glass.dmi'
 	assembly_type = /obj/structure/windoor_assembly/procgen
 	var/is_self_repairing = FALSE
 
@@ -279,10 +330,12 @@
 	..()
 	matsci_examine_material(user, material_type)
 
-// Table doors. They're made of the procgen material alone, so breaking one leaves just a shard.
+// Table doors. Made with a rod per sheet, like the normal (reinforced glass) ones: breaking one leaves a shard and the
+// rods, taking it apart gives back the sheets and rods.
 
 /obj/machinery/door/table/glass/procgen
 	name = "table door"
+	icon = 'icons/obj/matsci/glass.dmi'
 	var/is_self_repairing = FALSE
 
 /obj/machinery/door/table/glass/procgen/matsci_set_material(var/mat_id)
@@ -312,6 +365,7 @@
 			matsci_spawn_shard(loc, M)
 		else
 			drop_material_stack(M.sheettype, loc, sheet_amt, M.id)
+	drop_stack(/obj/item/stack/rods, loc, sheet_amt)
 	qdel(src)
 
 /obj/machinery/door/table/glass/procgen/proc/start_self_repair()
@@ -327,6 +381,56 @@
 /obj/machinery/door/table/glass/procgen/examine(mob/user)
 	..()
 	matsci_examine_material(user, material_type)
+
+// Touching, hitting or bumping into procgen glass: radioactive bursts and toxic residue.
+
+/obj/structure/window/procgen/attack_hand(mob/user)
+	matsci_structure_contact(src, user, TRUE)
+	return ..()
+
+/obj/structure/window/procgen/attackby(obj/item/W, mob/user)
+	matsci_structure_contact(src, user)
+	return ..()
+
+/obj/structure/window/procgen/Bumped(atom/movable/AM)
+	matsci_structure_contact(src, ismob(AM) ? AM : null)
+	return ..()
+
+/obj/structure/window/full/procgen/attack_hand(mob/user)
+	matsci_structure_contact(src, user, TRUE)
+	return ..()
+
+/obj/structure/window/full/procgen/attackby(obj/item/W, mob/user)
+	matsci_structure_contact(src, user)
+	return ..()
+
+/obj/structure/window/full/procgen/Bumped(atom/movable/AM)
+	matsci_structure_contact(src, ismob(AM) ? AM : null)
+	return ..()
+
+/obj/machinery/door/window/procgen/attack_hand(mob/user)
+	matsci_structure_contact(src, user, TRUE)
+	return ..()
+
+/obj/machinery/door/window/procgen/attackby(obj/item/W, mob/user)
+	matsci_structure_contact(src, user)
+	return ..()
+
+/obj/machinery/door/window/procgen/Bumped(atom/movable/AM)
+	matsci_structure_contact(src, ismob(AM) ? AM : null)
+	return ..()
+
+/obj/machinery/door/table/glass/procgen/attack_hand(mob/user)
+	matsci_structure_contact(src, user, TRUE)
+	return ..()
+
+/obj/machinery/door/table/glass/procgen/attackby(obj/item/W, mob/user)
+	matsci_structure_contact(src, user)
+	return ..()
+
+/obj/machinery/door/table/glass/procgen/Bumped(atom/movable/AM)
+	matsci_structure_contact(src, ismob(AM) ? AM : null)
+	return ..()
 
 // Glass floors
 
@@ -347,12 +451,13 @@
 	matsci_mat_id = mat_id
 	sheettype = M.sheettype
 	name = "[lowertext(M.name)] [initial(name)]"
+	matsci_structure_traits(src, M)
 	max_health = max(1, round(initial(health) * matsci_glass_health_mult(M), 1))
 	health = max_health
 	overlays -= floor_overlays[glass_state]
 	var/overlay_key = "[glass_state]-[M.color]"
 	if(!floor_overlays[overlay_key])
-		var/image/floor_overlay = image('icons/turf/overlays.dmi', glass_state)
+		var/image/floor_overlay = image('icons/obj/matsci/glass.dmi', glass_state)
 		floor_overlay.plane = GLASSTILE_PLANE
 		floor_overlay.color = M.color
 		floor_overlays[overlay_key] = floor_overlay
@@ -398,6 +503,7 @@
 	name = "strange glass tile"
 	desc = "A clear tile of an unusual glass."
 	singular_name = "strange glass tile"
+	icon = 'icons/obj/matsci/glass.dmi'
 	air_type = /turf/simulated/floor/glass/procgen
 	airless_type = /turf/simulated/floor/glass/procgen/airless
 	var/mat_id
@@ -406,6 +512,7 @@
 	if(new_mat_id)
 		apply_material_vars(new_mat_id)
 	..(loc, amount)
+	matsci_attach_material_traits(src)
 
 /obj/item/stack/tile/rglass/procgen/proc/apply_material_vars(var/new_mat_id)
 	var/datum/material/procgen/M = matsci_get_material(new_mat_id)
@@ -419,6 +526,7 @@
 	melt_temperature = M.melt_temperature
 	starting_materials = list()
 	starting_materials[mat_id] = M.cc_per_sheet
+	starting_materials[MAT_IRON] = CC_PER_SHEET_METAL / 2 // The rod it's made with
 	return TRUE
 
 /obj/item/stack/tile/rglass/procgen/matsci_set_material(var/new_mat_id)
@@ -428,6 +536,7 @@
 		materials = new /datum/materials(src)
 	update_materials()
 	update_icon()
+	matsci_attach_material_traits(src)
 	return TRUE
 
 /obj/item/stack/tile/rglass/procgen/get_stack_material_id()
