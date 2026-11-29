@@ -12,6 +12,7 @@
 	walltype = "silver"
 	mineral = "procgen"
 	var/matsci_mat_id
+	var/matsci_last_burst = 0
 
 /turf/simulated/wall/mineral/procgen/matsci_set_material(var/mat_id)
 	var/datum/material/procgen/M = matsci_get_material(mat_id)
@@ -21,7 +22,20 @@
 	name = "[lowertext(M.name)] wall"
 	desc = "A wall with [lowertext(M.name)] plating."
 	color = M.color
+	matsci_structure_traits(src, M)
 	return TRUE
+
+/turf/simulated/wall/mineral/procgen/attack_hand(mob/living/user)
+	matsci_structure_contact(src, user, TRUE)
+	return ..()
+
+/turf/simulated/wall/mineral/procgen/attackby(obj/item/weapon/W, mob/user)
+	matsci_structure_contact(src, user)
+	return ..()
+
+/turf/simulated/wall/mineral/procgen/Bumped(atom/movable/AM)
+	matsci_structure_contact(src, ismob(AM) ? AM : null)
+	return ..()
 
 /turf/simulated/wall/mineral/procgen/examine(mob/user)
 	..()
@@ -50,7 +64,20 @@
 	name = "[lowertext(M.name)] wall"
 	desc = "A wall with [lowertext(M.name)] plating."
 	color = M.color
+	matsci_structure_traits(src, M)
 	return TRUE
+
+/obj/structure/falsewall/procgen/attack_hand(mob/user)
+	matsci_structure_contact(src, user, TRUE)
+	return ..()
+
+/obj/structure/falsewall/procgen/attackby(obj/item/weapon/W, mob/user)
+	matsci_structure_contact(src, user)
+	return ..()
+
+/obj/structure/falsewall/procgen/Bumped(atom/movable/AM)
+	matsci_structure_contact(src, ismob(AM) ? AM : null)
+	return ..()
 
 /obj/structure/falsewall/procgen/examine(mob/user)
 	..()

@@ -1946,6 +1946,7 @@
 #include "code\modules\mining\abandoned_crates\vg.dm"
 #include "code\modules\mining\matsci\matsci_admin.dm"
 #include "code\modules\mining\matsci\matsci_crafting.dm"
+#include "code\modules\mining\matsci\matsci_effects.dm"
 #include "code\modules\mining\matsci\matsci_generator.dm"
 #include "code\modules\mining\matsci\matsci_glass.dm"
 #include "code\modules\mining\matsci\matsci_items.dm"

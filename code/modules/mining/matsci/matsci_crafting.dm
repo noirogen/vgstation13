@@ -49,10 +49,6 @@ var/list/datum/stack_recipe/matsci_glass_sheet_recipes_cache
 	if(mat_id && A)
 		A.matsci_set_material(mat_id)
 
-/datum/material/procgen/apply_material_appearance(var/obj/O)
-	if(color && !istype(O, /obj/item/stack)) // Stacks can merge with stacks of other materials, so leave them untinted
-		O.color = color
-
 /datum/material/procgen/apply_sheet_appearance(var/atom/A)
 	A.icon_state = sheet_state
 	A.color = color

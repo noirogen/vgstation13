@@ -126,6 +126,7 @@
 			visible_message("<span class='notice'>\The [src] cools down.</span>")
 		malleable = FALSE
 		set_light(0, 0)
+	material_type.on_heated(src, temperature, user)
 
 
 /obj/item/smithing_placeholder/proc/strike(var/obj/A, mob/user)

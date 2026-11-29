@@ -70,6 +70,7 @@
 	if(new_mat_id)
 		apply_material_vars(new_mat_id)
 	..(loc, amount) // ore/New() adds the name to singular_name, so the name must be set before this
+	matsci_attach_material_traits(src)
 
 /// Sets name, sprite and starting materials from the material. Called before ..() in New(), so no materials datum yet.
 /obj/item/stack/ore/procgen/proc/apply_material_vars(var/new_mat_id)
@@ -96,6 +97,7 @@
 		materials = new /datum/materials(src)
 	update_materials()
 	update_icon()
+	matsci_attach_material_traits(src)
 	return TRUE
 
 /obj/item/stack/ore/procgen/get_stack_material_id()
@@ -142,6 +144,7 @@
 	if(new_mat_id)
 		apply_material_vars(new_mat_id)
 	..(loc, amount)
+	matsci_attach_material_traits(src)
 
 /obj/item/stack/sheet/mineral/procgen/proc/apply_material_vars(var/new_mat_id)
 	var/datum/material/procgen/M = matsci_get_material(new_mat_id)
@@ -168,6 +171,7 @@
 		materials = new /datum/materials(src)
 	update_materials()
 	update_icon()
+	matsci_attach_material_traits(src)
 	return TRUE
 
 /obj/item/stack/sheet/mineral/procgen/get_stack_material_id()
