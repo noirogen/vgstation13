@@ -34,6 +34,38 @@
 			fail("Duplicate procgen material name: [M.name]")
 		seen[key] = TRUE
 
+/datum/unit_test/matsci/sprites/start()
+	var/icon_file = 'icons/obj/matsci/minerals.dmi'
+	var/datum/matsci_settings/S = matsci_settings()
+	for(var/state in S.ore_sprites + S.sheet_sprites + S.overlay_sprites + S.embed_fallback)
+		if(!has_icon(icon_file, state))
+			fail("[icon_file] has no state [state]")
+	for(var/i in 1 to 10)
+		var/datum/material/procgen/M = matsci_generate_material(rand(1, 4))
+		for(var/state in list(M.ore_state, M.sheet_state, M.overlay_state, M.embed_state))
+			if(!has_icon(icon_file, state))
+				fail("[M.name] got sprite state [state], which [icon_file] doesn't have")
+		if(!(M.ore_state in S.ore_sprites) || !(M.sheet_state in S.sheet_sprites) || !(M.overlay_state in S.overlay_sprites))
+			fail("[M.name] got sprites from outside the settings lists: [M.ore_state], [M.sheet_state], [M.overlay_state]")
+	// Sprites of the material's shape are favoured: with a huge weight, a crystalline material only gets crystal sprites
+	var/old_weight = S.sprite_shape_weight
+	S.sprite_shape_weight = 1000000
+	var/datum/material/procgen/C = matsci_generate_material(2, list(MAT_DIAMOND), list())
+	assert_eq(matsci_sprite_shape(C), "crystalline")
+	for(var/i in 1 to 5)
+		matsci_pick_sprites(C)
+		if(S.ore_sprites[C.ore_state] != "crystalline" || S.sheet_sprites[C.sheet_state] != "crystalline" || S.overlay_sprites[C.overlay_state] != "crystalline")
+			fail("A crystalline material got non-crystal sprites: [C.ore_state], [C.sheet_state], [C.overlay_state]")
+			break
+	S.sprite_shape_weight = old_weight
+
+	// The scanner shows procgen deposits from the matsci icon file, with that file's states
+	var/datum/material/procgen/D = matsci_generate_material(1)
+	var/mineral/procgen/deposit = new(D, 0)
+	assert_eq(deposit.get_scan_icon(), icon_file)
+	assert_eq(deposit.get_scan_state(), D.overlay_state)
+	assert_eq(deposit.get_scan_state(TRUE), D.embed_state)
+
 /datum/unit_test/matsci/explosive_tier/start()
 	// Round-threatening traits never roll below their minimum material tier.
 	for(var/i in 1 to 200)
