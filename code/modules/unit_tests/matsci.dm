@@ -192,6 +192,27 @@
 	if(matsci_test_count(T, /obj/item/weapon/shard) != glass_shards)
 		fail("Procgen window also dropped a glass shard")
 	qdel(W)
+	for(var/obj/item/I in T)
+		qdel(I)
+
+	// Reinforced procgen windows give back sheets and rods, and break into a shard and rods
+	for(var/window_type in list(/obj/structure/window/procgen/reinforced/loose, /obj/structure/window/full/procgen/reinforced/loose))
+		var/obj/structure/window/RW = new window_type(T)
+		RW.matsci_set_material(M.id)
+		assert_eq(RW.maxHealth, max(1, round(40 * matsci_glass_health_mult(M), 1)))
+		if(!findtext(RW.name, "reinforced"))
+			fail("Reinforced procgen window is called [RW.name]")
+		RW.drop_glass_sheets(T)
+		assert_eq(matsci_test_count(T, /obj/item/stack/sheet/mineral/procgen, M.id), RW.sheetamount)
+		assert_eq(matsci_test_count(T, /obj/item/stack/rods), RW.sheetamount)
+		for(var/obj/item/I in T)
+			qdel(I)
+		RW.spawnBrokenPieces()
+		assert_eq(matsci_test_count(T, /obj/item/weapon/shard/procgen, M.id), 1)
+		assert_eq(matsci_test_count(T, /obj/item/stack/rods), RW.sheetamount)
+		qdel(RW)
+		for(var/obj/item/I in T)
+			qdel(I)
 
 	// Windoor materials survive the trip between assembly and windoor, secure or not.
 	var/obj/structure/windoor_assembly/procgen/WA = new(T)
@@ -213,15 +234,26 @@
 	for(var/obj/item/I in T)
 		qdel(I)
 
-	// Broken procgen table doors leave only a shard.
+	// Broken procgen table doors leave a shard and the rods they were made with.
 	var/obj/machinery/door/table/glass/procgen/TD = new(T)
 	TD.matsci_set_material(M.id)
+	var/table_rods = TD.sheet_amt
 	var/shards_before = matsci_test_count(T, /obj/item/weapon/shard/procgen, M.id)
 	var/rods_before = matsci_test_count(T, /obj/item/stack/rods)
 	TD.health = 0
 	TD.checkhealth()
 	assert_eq(matsci_test_count(T, /obj/item/weapon/shard/procgen, M.id), shards_before + 1)
-	assert_eq(matsci_test_count(T, /obj/item/stack/rods), rods_before)
+	assert_eq(matsci_test_count(T, /obj/item/stack/rods), rods_before + table_rods)
+
+	// Taking a windoor assembly apart gives back its sheets and rods
+	for(var/obj/item/I in T)
+		qdel(I)
+	var/obj/structure/windoor_assembly/procgen/WA3 = new(T)
+	WA3.matsci_set_material(M.id)
+	WA3.drop_glass_sheets(5)
+	assert_eq(matsci_test_count(T, /obj/item/stack/sheet/mineral/procgen, M.id), 5)
+	assert_eq(matsci_test_count(T, /obj/item/stack/rods), 5)
+	qdel(WA3)
 
 	var/obj/item/stack/tile/rglass/procgen/tiles = new(null, 5, M.id)
 	var/obj/item/stack/tile/rglass/procgen/copy = tiles.create_like(null)
@@ -335,5 +367,300 @@
 	assert_eq(second, first)
 	assert_eq(first.amount, 2)
 	assert_eq(first.materials.getAmount(M.id), 2 * M.cc_per_sheet)
+	assert_eq(first.materials.getAmount(MAT_IRON), 2 * CC_PER_SHEET_METAL / 2)
 	qdel(first)
 	qdel(sheets)
+
+/datum/unit_test/matsci/rod_recipes/start()
+	var/turf/T = run_loc_bottom_left
+	var/datum/material/procgen/M = matsci_generate_material(2, list(MAT_GLASS), list())
+	var/obj/item/stack/sheet/mineral/procgen/sheets = new(null, 10, M.id)
+	// Same totals as reinforced glass: a sheet and a rod for each reinforced glass sheet
+	var/list/expected = list(
+		/obj/structure/window/procgen/loose = list(1, 0),
+		/obj/structure/window/full/procgen/loose = list(2, 0),
+		/obj/structure/window/procgen/reinforced/loose = list(1, 1),
+		/obj/structure/window/full/procgen/reinforced/loose = list(2, 2),
+		/obj/structure/windoor_assembly/procgen = list(5, 5),
+		/obj/machinery/door/table/glass/procgen = list(2, 2),
+		/obj/item/stack/tile/rglass/procgen = list(1, 1),
+		)
+	for(var/datum/stack_recipe/R in sheets.recipes)
+		var/list/costs = expected[R.result_type]
+		if(!costs)
+			continue
+		expected -= R.result_type
+		assert_eq(R.req_amount, costs[1])
+		var/rods = R.other_reqs[/obj/item/stack/rods] || 0
+		assert_eq(rods, costs[2])
+		if(rods && !findtext(R.other_reqs_text(), "[rods] metal rod"))
+			fail("The [R.title] recipe doesn't show its rods: [R.other_reqs_text()]")
+	for(var/missing in expected)
+		fail("Glass-primary procgen sheets have no recipe for [missing]")
+
+	// other_reqs: stacks in the other hand or on the floor nearby, only as much as needed, times the multiplier
+	var/mob/living/carbon/human/H = new(T)
+	var/datum/stack_recipe/test_recipe = new("test", /obj/structure/window/procgen/reinforced/loose, 1, other_reqs = list(/obj/item/stack/rods = 2))
+	if(test_recipe.find_other_reqs(H, sheets, 1))
+		fail("A recipe with other_reqs was buildable without them")
+	var/obj/item/stack/rods/held_rods = new(T, 1)
+	H.put_in_inactive_hand(held_rods)
+	var/obj/item/stack/rods/floor_rods = new(get_step(T, NORTH), 4)
+	var/list/to_use = test_recipe.find_other_reqs(H, sheets, 1)
+	if(!to_use)
+		fail("other_reqs didn't find rods in the other hand and on the floor")
+	else
+		var/total = 0
+		for(var/obj/item/stack/rods/R in to_use)
+			total += to_use[R]
+		assert_eq(total, 2)
+	to_use = test_recipe.find_other_reqs(H, sheets, 2)
+	if(!to_use)
+		fail("other_reqs didn't combine stacks for a multiplied build")
+	else
+		assert_eq(to_use[held_rods] + to_use[floor_rods], 4)
+	if(test_recipe.find_other_reqs(H, sheets, 3))
+		fail("other_reqs found 6 rods out of 5")
+	// The stack being built from doesn't count towards its own other_reqs
+	var/datum/stack_recipe/same_type = new("test", /obj/structure/window/procgen/loose, 1, other_reqs = list(/obj/item/stack/rods = 5))
+	if(same_type.find_other_reqs(H, floor_rods, 1))
+		fail("A stack counted towards its own other_reqs")
+	qdel(floor_rods)
+	qdel(H)
+	qdel(sheets)
+
+/datum/unit_test/matsci/research/start()
+	var/turf/T = run_loc_bottom_left
+	var/datum/material/procgen/M = matsci_generate_material(3, list(MAT_PLASMA), list())
+	var/obj/machinery/matsci_analyser/A = new(T)
+	A.stat = 0
+	var/obj/item/stack/sheet/mineral/procgen/sheets = new(T, 3, M.id)
+	A.attackby(sheets, null)
+	if(!A.loaded)
+		fail("The material analyser didn't take a sample")
+		return
+	assert_eq(A.loaded.get_stack_material_id(), M.id)
+	assert_eq(A.loaded.amount, 1)
+	assert_eq(sheets.amount, 2)
+	if(findtext(M.field_reading(), "known material"))
+		fail("An unresearched material gave a full field reading")
+	A.finish_scan()
+	if(!M.researched)
+		fail("Analysing a sample didn't research its material")
+	if(A.loaded)
+		fail("The analysed sample wasn't used up")
+	var/obj/item/weapon/paper/matsci_report/report = locate() in T
+	if(!report)
+		fail("The material analyser printed no report")
+	else
+		var/list/tech = params2list(report.origin_tech)
+		assert_eq(text2num(tech[Tc_MATERIALS]), 5)
+		assert_eq(text2num(tech[Tc_PLASMATECH]), 4)
+		qdel(report)
+	if(!findtext(M.field_reading(), "known material"))
+		fail("A researched material gave only hints in its field reading")
+	var/datum/material/procgen/toxic = matsci_generate_material(1, list(), list("toxic" = 1))
+	var/datum/matsci_trait/toxic_trait = matsci_get_trait("toxic")
+	if(!findtext(toxic.field_reading(), toxic_trait.hint))
+		fail("Field readings don't hint at traits")
+	qdel(sheets)
+	qdel(A)
+
+/datum/unit_test/matsci/coins/start()
+	var/turf/T = run_loc_bottom_left
+	assert_eq(matsci_coin_value(6), 0.35)
+	assert_eq(matsci_coin_value(50), 1)
+	var/last = 0
+	for(var/value in list(0.1, 0.5, 2, 10, 30, 80))
+		var/credits = matsci_coin_value(value)
+		if(credits < last)
+			fail("Coin value goes down between sheet values ([value] gives [credits])")
+		last = credits
+	var/datum/material/procgen/M = matsci_generate_material(2, list(), list())
+	var/obj/item/weapon/coin/procgen/coin = M.create_coin(T)
+	if(!istype(coin))
+		fail("Procgen materials don't make procgen coins")
+		return
+	assert_eq(coin.material, M.id)
+	assert_eq(coin.credits, max(0.01, matsci_coin_value(M.value)))
+	if(!findtext(coin.name, lowertext(M.name)))
+		fail("Procgen coin is called [coin.name]")
+	qdel(coin)
+
+/datum/unit_test/matsci/fabrication/start()
+	var/turf/T = run_loc_bottom_left
+	var/datum/material/iron = material_list[MAT_IRON]
+	var/datum/material/procgen/M = matsci_generate_material(2, list(MAT_IRON), list("luminous" = 1))
+	var/datum/material/procgen/unknown = matsci_generate_material(3, list(MAT_IRON), list())
+	M.quality_mod = iron.quality_mod * 2
+	M.researched = TRUE
+	if(!(M in matsci_replacement_options(MAT_IRON)))
+		fail("A researched ironlike material can't replace iron")
+	if(unknown in matsci_replacement_options(MAT_IRON))
+		fail("An unresearched material can replace iron")
+	if(matsci_valid_replacement(MAT_GLASS, M.id))
+		fail("An ironlike material can replace glass")
+
+	var/datum/design/D = new
+	D.name = "test cell"
+	D.build_path = /obj/item/weapon/cell
+	D.materials = list(MAT_IRON = 700, MAT_GLASS = 50)
+	var/list/replacements = list(MAT_IRON = M.id)
+	var/list/mults = matsci_stat_multipliers(D, replacements)
+	var/expected = 1 + (700 / 750) * (M.quality_mod / iron.quality_mod - 1)
+	if(abs(mults["quality_mod"] - expected) > 0.001)
+		fail("Quality multiplier is [mults["quality_mod"]], expected [expected]")
+
+	var/obj/machinery/r_n_d/fabricator/protolathe/fab = new(T)
+	var/list/needs = fab.material_needs(D, replacements)
+	var/iron_cost = fab.get_resource_cost_w_coeff(D, MAT_IRON)
+	assert_eq(needs[M.id], round(iron_cost * M.cc_per_sheet / iron.cc_per_sheet))
+	assert_eq(needs[MAT_IRON], null)
+	fab.materials.addAmount(M.id, needs[M.id])
+	fab.materials.addAmount(MAT_GLASS, needs[MAT_GLASS])
+	fab.current_options = replacements
+	if(!fab.remove_materials(D))
+		fail("The protolathe couldn't pay for a design with a replacement")
+	assert_eq(fab.materials.getAmount(M.id), 0)
+	fab.current_options = null
+
+	// Every queued design keeps its own replacements
+	fab.add_to_queue(D, replacements)
+	fab.add_to_queue(D, list())
+	fab.add_to_queue(D, replacements)
+	assert_eq(fab.queue_options.len, 3)
+	fab.remove_from_queue(2)
+	assert_eq(fab.queue.len, 2)
+	assert_eq(fab.queue_options.len, 2)
+	var/list/entry_needs = fab.queue_entry_needs(1)
+	assert_eq(entry_needs[M.id], needs[M.id])
+	if(!findtext(fab.queue_entry_name(1), M.name))
+		fail("The queue doesn't show an entry's replacements: [fab.queue_entry_name(1)]")
+	fab.queue_pop()
+	assert_eq(fab.current_options, replacements)
+	fab.queue += D // Something editing the queue directly drops the options instead of mixing them up
+	fab.queue_pop()
+	assert_eq(fab.current_options, null)
+	fab.clear_queue()
+	assert_eq(fab.queue.len, 0)
+	assert_eq(fab.queue_options.len, 0)
+
+	// Defaults, and what the console asks for when queuing
+	fab.default_replacements[MAT_IRON] = M.id
+	var/list/options = fab.get_queue_options(D, null)
+	assert_eq(options[MAT_IRON], M.id)
+	M.researched = FALSE
+	options = fab.get_queue_options(D, null)
+	assert_eq(options[MAT_IRON], null)
+	M.researched = TRUE
+	qdel(fab)
+
+	var/obj/item/weapon/cell/C = new(T)
+	var/base_max = C.maxcharge
+	C.materials = new /datum/materials(C)
+	C.materials.addAmount(MAT_IRON, 700)
+	matsci_apply_fabrication(C, D, replacements)
+	assert_eq(C.maxcharge, round(base_max * mults["quality_mod"]))
+	assert_eq(C.charge, C.maxcharge)
+	assert_eq(C.material_type, M)
+	assert_eq(C.materials.getAmount(MAT_IRON), 0)
+	assert_eq(C.materials.getAmount(M.id), round(700 * M.cc_per_sheet / iron.cc_per_sheet))
+	if(!findtext(C.name, lowertext(M.name)))
+		fail("Fabricated cell is called [C.name]")
+	var/list/traits = matsci_traits_of(C)
+	if(!traits || !traits["luminous"])
+		fail("Fabricated cell didn't get its material's traits")
+	assert_eq(lowertext(C.color), lowertext(M.color))
+	qdel(C)
+
+	// Several materials: named after all of them (best first) or the best only, and tinted with a blend
+	var/datum/material/procgen/G = matsci_generate_material(1, list(MAT_GLASS), list())
+	G.researched = TRUE
+	G.color = "#0000ff"
+	M.color = "#ff0000"
+	var/list/both = list(MAT_IRON = M.id, MAT_GLASS = G.id)
+	var/obj/item/weapon/cell/C2 = new(T)
+	matsci_apply_fabrication(C2, D, both)
+	if(!findtext(C2.name, "[lowertext(M.name)]-[lowertext(G.name)]"))
+		fail("A cell made from two materials is called [C2.name]")
+	var/list/tint = ReadRGB(C2.color)
+	if(!tint || tint[1] <= tint[3])
+		fail("A cell that's mostly [M.name] isn't mostly its colour: [C2.color]")
+	qdel(C2)
+	var/obj/item/weapon/cell/C3 = new(T)
+	matsci_apply_fabrication(C3, D, both, FALSE)
+	if(findtext(C3.name, lowertext(G.name)))
+		fail("A cell named after its best material only is called [C3.name]")
+	qdel(C3)
+
+	// Energy guns: projectiles take the tint, and the cell holds a whole number of shots
+	var/datum/design/gun_design = new
+	gun_design.name = "test gun"
+	gun_design.build_path = /obj/item/weapon/gun/energy/laser
+	gun_design.materials = list(MAT_IRON = 1000)
+	var/obj/item/weapon/gun/energy/laser/gun = new(T)
+	matsci_apply_fabrication(gun, gun_design, list(MAT_IRON = M.id))
+	assert_eq(lowertext(gun.projectile_color), lowertext(M.color))
+	var/obj/item/weapon/cell/gun_cell = gun.power_supply
+	if(gun_cell.maxcharge % gun.charge_cost)
+		fail("A scaled gun's cell holds [gun_cell.maxcharge], not a whole number of [gun.charge_cost]-charge shots")
+	qdel(gun)
+
+/datum/unit_test/matsci/traits/start()
+	var/turf/T = run_loc_bottom_left
+	var/list/merged = matsci_merge_traits(list("toxic" = 1, "luminous" = 2), list("toxic" = 1.5, "heavy" = 1))
+	assert_eq(merged["toxic"], 1.5)
+	assert_eq(merged["luminous"], 2)
+	assert_eq(merged["heavy"], 1)
+
+	var/datum/material/procgen/glowing = matsci_generate_material(1, list(), list("luminous" = 1))
+	var/obj/item/stack/sheet/mineral/procgen/sheets = new(T, 2, glowing.id)
+	if(!sheets.get_component(/datum/component/matsci_traits))
+		fail("Luminous sheets have no trait component")
+	var/obj/item/stack/sheet/mineral/procgen/split = sheets.create_like(T)
+	if(!split.get_component(/datum/component/matsci_traits))
+		fail("Sheets split off a luminous stack lost their traits")
+	qdel(split)
+	qdel(sheets)
+
+	var/datum/material/procgen/plain = matsci_generate_material(1, list(), list("dense" = 1))
+	var/obj/item/stack/sheet/mineral/procgen/plain_sheets = new(T, 1, plain.id)
+	if(plain_sheets.get_component(/datum/component/matsci_traits))
+		fail("Sheets with only stat traits got a trait component")
+	qdel(plain_sheets)
+
+	var/datum/material/procgen/hot = matsci_generate_material(2, list(), list("radioactive" = 1))
+	var/obj/structure/falsewall/procgen/FW = new(T)
+	FW.matsci_set_material(hot.id)
+	if(!matsci_structure_ready(FW))
+		fail("A radioactive structure can't burst")
+	if(matsci_structure_ready(FW))
+		fail("A radioactive structure can burst twice in a row")
+	qdel(FW)
+
+	// Charged items recharge on their own, wherever they are, like self-charging energy guns.
+	var/obj/item/weapon/gun/energy/laser/gun = new(T)
+	var/obj/item/weapon/cell/gun_cell = gun.get_cell()
+	gun_cell.charge = 0
+	var/datum/component/matsci_traits/charged = matsci_attach_traits(gun, list("charged" = 1))
+	if(!charged || !(charged in active_components))
+		fail("A charged energy gun isn't processing")
+	else
+		var/datum/matsci_settings/S = matsci_settings()
+		for(var/i in 1 to 4 * S.charged_recharge_ticks)
+			charged.process()
+		assert_eq(gun_cell.charge, gun.charge_cost)
+	qdel(gun)
+
+	// Charged cells recharge every tick, like RTG cells.
+	var/obj/item/weapon/cell/charged_cell = new(T)
+	charged_cell.charge = 0
+	var/datum/component/matsci_traits/cell_traits = matsci_attach_traits(charged_cell, list("charged" = 1))
+	if(!cell_traits || !(cell_traits in active_components))
+		fail("A charged cell isn't processing")
+	else
+		var/datum/matsci_settings/S = matsci_settings()
+		for(var/i in 1 to 4)
+			cell_traits.process()
+		assert_eq(charged_cell.charge, S.charged_cell_rate)
+	qdel(charged_cell)
