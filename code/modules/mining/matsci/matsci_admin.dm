@@ -135,3 +135,15 @@
 	log_admin("[key_name(usr)] rerolled the asteroid's procgen materials: [english_list(names)].")
 	message_admins("[key_name_admin(usr)] rerolled the asteroid's procgen materials: [english_list(names)].")
 	feedback_add_details("admin_verb", "MSRR")
+
+/client/proc/matsci_toggle_researched()
+	set category = "Debug"
+	set name = "Matsci: Toggle Researched"
+	if(!check_rights(R_DEBUG))
+		return
+	var/datum/material/procgen/M = matsci_choose_material(usr, "Which material's research flag do you want to toggle?")
+	if(!M)
+		return
+	M.researched = !M.researched
+	to_chat(usr, "<span class='notice'>[M.name] is now [M.researched ? "researched" : "unresearched"].</span>")
+	log_admin("[key_name(usr)] set procgen material [M.name] ([M.id]) to [M.researched ? "researched" : "unresearched"].")

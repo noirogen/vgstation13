@@ -232,6 +232,7 @@ var/list/admin_verbs_debug = list(
 	/client/proc/matsci_spawn_material,
 	/client/proc/matsci_generate_material_verb,
 	/client/proc/matsci_reroll_round_set,
+	/client/proc/matsci_toggle_researched,
 	)
 var/list/admin_verbs_possess = list(
 	/client/proc/possess

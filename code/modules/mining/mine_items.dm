@@ -928,6 +928,10 @@
 /obj/item/device/mining_scanner/AltClick(mob/user)
 	scan(user)
 
+/obj/item/device/mining_scanner/afterattack(atom/target, mob/user, proximity_flag)
+	if(proximity_flag && target)
+		target.on_mining_scan(user)
+
 /obj/item/device/mining_scanner/proc/scan(mob/user)
 	if(!user.client)
 		return
