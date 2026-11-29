@@ -54,6 +54,7 @@ var/list/datum/stack_recipe/matsci_glass_sheet_recipes_cache
 		A.matsci_set_material(mat_id)
 
 /datum/material/procgen/apply_sheet_appearance(var/atom/A)
+	A.icon = 'icons/obj/matsci/minerals.dmi'
 	A.icon_state = sheet_state
 	A.color = color
 
