@@ -43,6 +43,60 @@
 		return 0
 	return 1
 
+/// Finds what other_reqs needs to build this multiplier times, in user's other hand or on the floor around them.
+/// Stacks are used up (their amount times multiplier, taken from as many stacks as it takes); anything else only has
+/// to be there. Returns stack -> amount to use up, or null if something's missing.
+/datum/stack_recipe/proc/find_other_reqs(var/mob/user, var/obj/item/stack/S, var/multiplier = 1)
+	. = list()
+	if(!other_reqs.len)
+		return
+	var/list/nearby = list()
+	var/obj/item/held = user?.get_inactive_hand()
+	if(held)
+		nearby += held
+	var/turf/T = get_turf(user || S)
+	if(T)
+		for(var/obj/O in range(1, T))
+			nearby |= O
+	nearby -= S
+	for(var/looking_for in other_reqs)
+		if(ispath(looking_for, /obj/item/stack))
+			var/needed = max(1, other_reqs[looking_for]) * multiplier
+			for(var/obj/item/stack/SS in nearby)
+				if(!istype(SS, looking_for) || SS.gcDestroyed)
+					continue
+				var/taken = min(needed, SS.amount - .[SS]) // Another requirement may have claimed some already
+				if(taken <= 0)
+					continue
+				.[SS] += taken
+				needed -= taken
+				if(needed <= 0)
+					break
+			if(needed > 0)
+				return null
+		else
+			var/found = FALSE
+			for(var/obj/O in nearby)
+				if(istype(O, looking_for))
+					found = TRUE
+					break
+			if(!found)
+				return null
+
+/// other_reqs for showing: ", 2 metal rods, a welder nearby"
+/datum/stack_recipe/proc/other_reqs_text()
+	. = ""
+	for(var/looking_for in other_reqs)
+		if(ispath(looking_for, /obj/item/stack))
+			var/obj/item/stack/ST = looking_for
+			var/amount = max(1, other_reqs[looking_for])
+			var/plural = initial(ST.irregular_plural)
+			var/singular = initial(ST.singular_name) || initial(ST.name)
+			. += ", [amount] [amount > 1 ? (plural || "[singular]s") : singular]"
+		else
+			var/obj/O = looking_for
+			. += ", \a [initial(O.name)] nearby"
+
 /datum/stack_recipe/proc/finish_building(var/mob/user, var/obj/item/stack/S, var/R) //This will be called after the recipe is done building, useful for doing something to the result if you want.
 	return R
 
@@ -68,6 +122,9 @@
 		construct_loc = user.loc
 	if (!can_build_here(user, construct_loc))
 		return
+	if (!find_other_reqs(user, S, multiplier))
+		to_chat(user, "<span class='warning'>You also need[copytext(other_reqs_text(), 2)] in your other hand or next to you to build \the [title].</span>")
+		return
 	var/current_work = round(world.time)
 	S.last_work = current_work
 	if (time)
@@ -80,37 +137,10 @@
 	if (S.amount < req_amount*multiplier)
 		S.stop_build(current_work == S.last_work)
 		return
-	var/list/stacks_to_consume = list()
-	if(other_reqs.len)
-		for(var/i=1 to other_reqs.len)
-			var/looking_for = other_reqs[i]
-			var/req_amount
-			var/found = FALSE
-			if(ispath(looking_for, /obj/item/stack))
-				req_amount = other_reqs[looking_for]
-			if(ispath(user.get_inactive_hand(), looking_for))
-				found = TRUE
-				if(req_amount) //It's of a stack/sheet subtype
-					var/obj/item/stack/SS = user.get_inactive_hand()
-					if(SS.amount < req_amount)
-						found = FALSE
-					else
-						stacks_to_consume.Add(SS)
-						stacks_to_consume[S] = req_amount
-					continue
-			for(var/obj/I in range(get_turf(user),1))
-				if(ispath(looking_for, I))
-					found = TRUE
-					if(req_amount) //It's of a stack/sheet subtype
-						var/obj/item/stack/SS = I
-						if(SS.amount < req_amount)
-							found = FALSE
-						else
-							stacks_to_consume.Add(SS)
-							stacks_to_consume[SS] = req_amount
-			if(!found)
-				S.stop_build(current_work == S.last_work)
-				return
+	var/list/stacks_to_consume = find_other_reqs(user, S, multiplier)
+	if(!stacks_to_consume)
+		S.stop_build(current_work == S.last_work)
+		return
 	var/atom/O
 	if(ispath(result_type, /obj/item/stack))
 		O = make_stack_result(user, S, construct_loc, (max_res_amount>1 ? res_amount*multiplier : 1))

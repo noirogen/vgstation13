@@ -99,36 +99,9 @@
 			else
 				title += "[R.title]"
 
-			title += " ([R.req_amount] [correct_name()])"
-			if(R.other_reqs.len)
-				for(var/ii = 1 to R.other_reqs.len)
-					can_build = 0
-					var/obj/looking_for = R.other_reqs[ii]
-					var/req_amount
-					if(ispath(looking_for, /obj/item/stack))
-						var/obj/item/stack/S = new looking_for
-						req_amount = R.other_reqs[looking_for]
-						title += ", [req_amount] [S.correct_name()]"
-					else
-						title += ", [initial(looking_for.name)] required in vicinity"
-					if(ispath(user.get_inactive_hand(), looking_for))
-						if(req_amount)
-							var/obj/item/stack/S = user.get_inactive_hand()
-							if(S.amount >= req_amount)
-								can_build = 1
-								continue
-					if(!can_build)
-						for(var/obj/I in range(get_turf(src),1))
-							if(ispath(looking_for, I))
-								if(req_amount) //It's of a stack/sheet subtype
-									var/obj/item/stack/S = I
-									if(S.amount >= req_amount)
-										can_build = 1
-										continue
-								else
-									can_build = 1
-									continue
-					break
+			title += " ([R.req_amount] [correct_name()][R.other_reqs_text()])"
+			if(R.other_reqs.len && !R.find_other_reqs(user, src, 1))
+				can_build = 0
 			if(can_build)
 				t1 += "<A href='?src=\ref[src];sublist=[recipes_sublist];make=[i]'>[title]</A>"
 			else
