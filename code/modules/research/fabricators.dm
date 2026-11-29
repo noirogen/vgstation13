@@ -25,6 +25,10 @@
 	var/obj/being_built
 	build_time = FAB_TIME_BASE //time modifier for each machine. Protolathes have low time variable, mechfabs have high
 	var/list/queue = list()
+	/// Parallel to queue: the options each queued design was queued with (see get_queue_options()), or null.
+	var/list/queue_options = list()
+	/// The options of the design being built from the queue.
+	var/list/current_options = null
 	var/processing_queue = 0
 	var/screen = 0
 	var/list/part_sets = list()
@@ -178,9 +182,53 @@
 		return
 
 /obj/machinery/r_n_d/fabricator/proc/queue_pop()
+	check_queue_options()
 	var/datum/design/D = queue[1]
 	queue.Cut(1, 2)
+	current_options = queue_options[1]
+	queue_options.Cut(1, 2)
 	return D
+
+/// Keeps queue_options in step with queue, in case something edited the queue directly: options are dropped then.
+/obj/machinery/r_n_d/fabricator/proc/check_queue_options()
+	if(!istype(queue_options) || queue_options.len != queue.len)
+		queue_options = list()
+		queue_options.len = queue.len
+
+/// Options to queue part with, for subtypes that build designs in more than one way. Null if the user cancelled.
+/obj/machinery/r_n_d/fabricator/proc/get_queue_options(var/datum/design/part, var/mob/user)
+	return list()
+
+/obj/machinery/r_n_d/fabricator/proc/clear_queue()
+	queue = list()
+	queue_options = list()
+
+/// What the queue shows for the design at index.
+/obj/machinery/r_n_d/fabricator/proc/queue_entry_name(var/index)
+	var/datum/design/D = queue[index]
+	return D.name
+
+/// Material or reagent ID -> amount the design at index needs.
+/obj/machinery/r_n_d/fabricator/proc/queue_entry_needs(var/index)
+	. = list()
+	var/datum/design/D = queue[index]
+	for(var/M in D.materials)
+		.[M] = D.materials[M] * resource_coeff
+
+/// Called on what build_part() made, before it goes into a lockbox.
+/obj/machinery/r_n_d/fabricator/proc/on_part_built(var/obj/O, var/datum/design/part)
+	return
+
+/// An extra protolathe screen in the R&D console: its name (null for none), its contents and its links.
+/// Links go to the console with lathe_extra=1 and come back through console_extra_topic().
+/obj/machinery/r_n_d/fabricator/proc/console_extra_screen_name()
+	return null
+
+/obj/machinery/r_n_d/fabricator/proc/console_extra_screen(var/obj/machinery/computer/rdconsole/console)
+	return ""
+
+/obj/machinery/r_n_d/fabricator/proc/console_extra_topic(var/list/href_list, var/mob/user)
+	return
 
 //adds a design to a part list
 /obj/machinery/r_n_d/fabricator/proc/add_part_to_set(set_name as text, var/datum/design/part)
@@ -314,8 +362,11 @@
 	var/datum/design/D = queue_pop()
 	if(!build_part(D))
 		if(D)
+			check_queue_options()
 			queue.Add(D)
+			queue_options.Add(list(current_options))
 		stop_processing_queue()
+	current_options = null
 	sleep(fabricator_cooldown)
 	build_part_loop()
 
@@ -363,6 +414,7 @@
 			for(var/matID in being_built.materials.storage)
 				if(being_built.materials.storage[matID]) // Only do this for materials that the printed item actually has
 					being_built.materials.storage[matID] = get_resource_cost_w_coeff_no_design(being_built.materials.storage[matID], matID)
+		on_part_built(being_built, part)
 		if(part.locked && research_flags &LOCKBOXES)
 			var/obj/item/weapon/storage/lockbox/L
 			//if(research_flags &TRUELOCKS)
@@ -409,7 +461,7 @@
 	visible_message("[bicon(src)] <b>[src]</b> beeps: \"[replacetext(set_name, "_", " ")] parts were added to the queue\".")
 	return
 
-/obj/machinery/r_n_d/fabricator/proc/add_to_queue(var/datum/design/part)
+/obj/machinery/r_n_d/fabricator/proc/add_to_queue(var/datum/design/part, var/list/options)
 	if(!istype(queue))
 		queue = list()
 	if(!part)
@@ -418,13 +470,17 @@
 		if(is_contraband(part) && !hacked)
 			visible_message("<span class='notice'>The [name] buzzes, \"Safety procedures prevent that item from being queued.\"</span>")
 			return
+		check_queue_options()
 		queue.Add(part)
+		queue_options.Add(list(options))
 	return queue.len
 
 /obj/machinery/r_n_d/fabricator/proc/remove_from_queue(index)
 	if(!isnum(index) || !istype(queue) || (index<1 || index>queue.len))
 		return 0
-	queue.Cut(index,++index)
+	check_queue_options()
+	queue.Cut(index,index+1)
+	queue_options.Cut(index,index+1)
 	return 1
 
 /obj/machinery/r_n_d/fabricator/proc/is_contraband(var/datum/design/part)
@@ -625,11 +681,11 @@
 
 	if(href_list["clear_queue"])
 		stop_processing_queue()
-		queue = list()
+		clear_queue()
 		return 1
 
 	if(href_list["sync"])
-		queue = list()
+		clear_queue()
 		updateUsrDialog()
 		spawn(30)
 			sync()

@@ -59,6 +59,7 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 #define PROTOLATHE_MENU 3.1
 #define PROTOLATHE_RESOURCE_MENU 3.2
 #define PROTOLATHE_QUEUE_MENU 3.4
+#define PROTOLATHE_EXTRA_MENU 3.5 // A screen the linked protolathe adds (console_extra_screen())
 #define PROTOLATHE_UPPER_LIMIT 3.9
 
 #define CIRCUIT_UNLINKED 4.0
@@ -511,9 +512,14 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 				else
 					n = text2num(href_list["n"])
 				n = clamp(n, 0, RESEARCH_MAX_Q_LEN - linked_lathe.queue.len)
+				var/list/options = list()
+				if(n > 0)
+					options = linked_lathe.get_queue_options(being_built, usr)
+					if(!options || !linked_lathe)
+						return // Cancelled, or the 'lathe went away while asking
 				for(var/i=1;i<=n;i++)
 					use_power(power)
-					linked_lathe.queue += being_built
+					linked_lathe.add_to_queue(being_built, options)
 				if(href_list["now"]=="1")
 					linked_lathe.start_processing_queue()
 
@@ -545,7 +551,7 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 					n = text2num(href_list["n"])
 				n = clamp(n, 0, RESEARCH_MAX_Q_LEN - linked_imprinter.queue.len)
 				for(var/i=1;i<=n;i++)
-					linked_imprinter.queue += being_built
+					linked_imprinter.add_to_queue(being_built)
 					use_power(power)
 				if(href_list["now"]=="1")
 					linked_imprinter.start_processing_queue()
@@ -573,19 +579,22 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 		switch(href_list["device"])
 			if("protolathe")
 				if(linked_lathe)
-					linked_lathe.queue.Cut(i,i+1)
+					linked_lathe.remove_from_queue(i)
 			if("imprinter")
 				if(linked_imprinter)
-					linked_imprinter.queue.Cut(i,i+1)
+					linked_imprinter.remove_from_queue(i)
 
 	else if(href_list["clearQ"]) //Clears queue
 		switch(href_list["device"])
 			if("protolathe")
 				if(linked_lathe)
-					linked_lathe.queue.len = 0
+					linked_lathe.clear_queue()
 			if("imprinter")
 				if(linked_imprinter)
-					linked_imprinter.queue.len = 0
+					linked_imprinter.clear_queue()
+
+	else if(href_list["lathe_extra"] && linked_lathe) //Links on the protolathe's extra screen
+		linked_lathe.console_extra_topic(href_list, usr)
 
 	else if(href_list["setProtolatheStopped"] && linked_lathe) //Makes the protolathe start or stop processing the queue
 		if(href_list["setProtolatheStopped"]=="0")
@@ -718,6 +727,9 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 		options += "<A href='?src=\ref[src];menu=[PROTOLATHE_RESOURCE_MENU]'>Material Storage</A>"
 	if(screen!=PROTOLATHE_QUEUE_MENU)
 		options += "<A href='?src=\ref[src];menu=[PROTOLATHE_QUEUE_MENU]'>Production Queue ([linked_lathe.queue.len])</A>"
+	var/extra_screen = linked_lathe.console_extra_screen_name()
+	if(extra_screen && screen!=PROTOLATHE_EXTRA_MENU)
+		options += "<A href='?src=\ref[src];menu=[PROTOLATHE_EXTRA_MENU]'>[extra_screen]</A>"
 	return {"<A href='?src=\ref[src];menu=[CONSOLE_MENU]'>Main Menu</A>
 	<div class="header">[options]<A href='?src=\ref[src];toggleAutoRefresh=1'>Auto-Refresh: [autorefresh ? "ON" : "OFF"]</A></div>"}
 
@@ -1007,10 +1019,10 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 			dat += protolathe_header()+"<h1>Production Queue</h1><ul>"
 			var/list/required_materials = list()
 			for(var/i=1;i<=linked_lathe.queue.len;i++)
-				var/datum/design/I=linked_lathe.queue[i]
-				dat += "<li>Name: [I.name]"
-				for(var/material in I.materials)
-					required_materials[material] += I.materials[material]*linked_lathe.resource_coeff
+				dat += "<li>Name: [linked_lathe.queue_entry_name(i)]"
+				var/list/needs = linked_lathe.queue_entry_needs(i)
+				for(var/material in needs)
+					required_materials[material] += needs[material]
 				if(linked_lathe.stopped)
 					dat += "<A href='?src=\ref[src];removeQItem=[i];device=protolathe'>(Remove)</A></li>"
 			dat += "</ul>"
@@ -1031,6 +1043,13 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 				dat += "<A href='?src=\ref[src];setProtolatheStopped=0' class='linkOn'>Start Production</A>"
 			else
 				dat += "<A href='?src=\ref[src];setProtolatheStopped=1' class='redBackground'>Stop Production</A>"
+
+		if(PROTOLATHE_EXTRA_MENU) //A screen the protolathe adds
+			var/extra_screen = linked_lathe.console_extra_screen_name()
+			dat += protolathe_header()
+			if(extra_screen)
+				dat += "<h1>[extra_screen]</h1>"
+				dat += linked_lathe.console_extra_screen(src)
 
 		///////////////////CIRCUIT IMPRINTER SCREENS////////////////////
 		if(CIRCUIT_UNLINKED)
