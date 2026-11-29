@@ -478,6 +478,11 @@ var/list/icon_state_to_appearance = list()
 		return mineral.get_scan_state(rockernaut ? TRUE : FALSE)
 	return null
 
+/turf/unsimulated/mineral/proc/GetScanIcon()
+	if(mineral)
+		return mineral.get_scan_icon()
+	return null
+
 /turf/unsimulated/mineral/proc/GetScanColor()
 	if(mineral)
 		return mineral.get_scan_color()

@@ -45,6 +45,10 @@ var/list/name_to_mineral
 /mineral/proc/get_overlay_image()
 	return image('icons/turf/mine_overlays.dmi', display_name)
 
+/// Icon file holding get_scan_state()'s states.
+/mineral/proc/get_scan_icon()
+	return 'icons/turf/mine_overlays.dmi'
+
 /// Icon state in mine_overlays.dmi shown by the mining scanner. embedded is TRUE when a rockernaut is hiding in the deposit.
 /mineral/proc/get_scan_state(var/embedded = FALSE)
 	if(embedded)
