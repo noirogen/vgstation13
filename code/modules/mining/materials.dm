@@ -233,6 +233,9 @@ var/global/list/initial_materials	//Stores all the matids = 0 in helping New
 /datum/material/proc/create_sheet(var/atom/loc)
 	return new sheettype(loc)
 
+/datum/material/proc/create_coin(var/atom/loc)
+	return new cointype(loc)
+
 /// Called when an object is made out of this material (dorfify). Base materials leave the object's sprite alone.
 /datum/material/proc/apply_material_appearance(var/obj/O)
 	return

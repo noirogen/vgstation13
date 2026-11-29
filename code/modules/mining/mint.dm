@@ -33,6 +33,15 @@
 	if(istype(A,/obj/item/stack/sheet))
 		var/obj/item/stack/sheet/O = A
 
+		var/stack_mat_id = O.get_stack_material_id() // Stack types shared by several materials carry their material
+		if(stack_mat_id)
+			var/datum/material/stack_mat = materials.getMaterial(stack_mat_id)
+			if(stack_mat && stack_mat.cointype)
+				materials.addAmount(stack_mat_id, O.amount)
+				src.updateUsrDialog()
+				qdel(O)
+			return
+
 		for(var/sheet_id in materials.storage)
 			var/datum/material/mat = materials.getMaterial(sheet_id)
 			if (mat.cointype && istype(O,mat.sheettype))
@@ -200,7 +209,7 @@
 				var/obj/item/weapon/storage/bag/money/tempbag = locate(/obj/item/weapon/storage/bag/money,out_T)
 				materials.removeAmount(chosen, 1) //We'll get that money up front don't you worry.
 				for(var/i=0,i<coins_per_sheet,i++)
-					var/obj/item/weapon/coin/co = new po.cointype(out_T)
+					var/obj/item/weapon/coin/co = po.create_coin(out_T)
 					if(tempbag)
 						if(tempbag.can_be_inserted(co, 1))
 							tempbag.handle_item_insertion(co, 1)
