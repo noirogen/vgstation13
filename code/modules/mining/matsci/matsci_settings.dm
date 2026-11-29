@@ -117,6 +117,96 @@ var/datum/matsci_settings/matsci_settings_datum
 	/// Health healed per process tick by the self-repairing trait, times the trait's strength.
 	var/self_repair_per_tick = 1
 
+	// ---------------- Research ----------------
+	/// Material analyser scan time with tier 1 parts, before the material's tier multiplier.
+	var/analyser_scan_time = 20 SECONDS
+	/// Scan time multiplier by material tier.
+	var/list/analyser_tier_time_mult = list(1, 1.5, 2, 3)
+	/// Tech levels on the printed report, by material tier: the R&D reward, given by the destructive analyzer.
+	var/list/report_materials_level_by_tier = list(2, 3, 5, 6)
+	/// Extra tech on the report for each primary property, at (material tier + 1).
+	var/list/report_primary_tech = list(
+		MAT_IRON = Tc_ENGINEERING,
+		MAT_GLASS = Tc_ENGINEERING,
+		MAT_PLASMA = Tc_PLASMATECH,
+		MAT_URANIUM = Tc_POWERSTORAGE,
+		MAT_GOLD = Tc_PROGRAMMING,
+		MAT_SILVER = Tc_MAGNETS,
+		MAT_DIAMOND = Tc_COMBAT,
+		MAT_PHAZON = Tc_BLUESPACE,
+	)
+	/// Field readings from the mining scanner on unresearched materials. Primary property hints; trait hints are on the traits.
+	var/list/primary_hints = list(
+		MAT_IRON = "It has a faint metallic sheen.",
+		MAT_GLASS = "It's faintly translucent.",
+		MAT_PLASMA = "It gives off a faint purple shimmer.",
+		MAT_URANIUM = "It's faintly warm.",
+		MAT_GOLD = "It has a soft yellow lustre.",
+		MAT_SILVER = "It has a bright white lustre.",
+		MAT_DIAMOND = "It glitters, and barely scratches.",
+		MAT_PHAZON = "Its outline seems to flicker.",
+	)
+	/// A stat at or above this reads as high in field readings, at or below stat_hint_low as low.
+	var/stat_hint_high = 1.4
+	var/stat_hint_low = 0.7
+
+	// ---------------- Dynamic protolathe ----------------
+	/// Stat multipliers on items made with replacement materials are clamped to this range.
+	var/scaling_min = 0.5
+	var/scaling_max = 2
+	/// Armor values raised by scaling stop here (or at the item's own value if that's higher).
+	var/scaled_armor_cap = 90
+
+	// ---------------- Trait effects ----------------
+	/// Seconds between effects of the same trait on the same object.
+	var/trait_cooldown = 3 SECONDS
+	var/explosive_cooldown = 30 SECONDS
+	/// Explosive chances, times trait strength.
+	var/explosive_hit_chance = 5
+	var/explosive_throw_chance = 15
+	var/explosive_heat_chance = 20
+	/// Explosive blast: light impact radius (plus 1 at strength explosive_big_strength or more) and flash radius. Never heavy or devastating.
+	var/explosive_light_range = 1
+	var/explosive_big_strength = 1.5
+	var/explosive_flash_range = 3
+	/// Toxin damage per hit, per barehanded pickup and per passive tick (every 2 seconds held barehanded), times strength.
+	var/toxic_hit_damage = 3
+	var/toxic_touch_damage = 2
+	var/toxic_held_damage = 0.5
+	/// Radiation per hit and per passive tick (every 2 seconds held or worn), times strength. Structures burst like uranium walls.
+	var/radioactive_hit_rads = 6
+	var/radioactive_held_rads = 1
+	var/radioactive_burst_rads = 12
+	var/radioactive_burst_range = 3
+	/// Searing: chance per hit and fire stacks added, times strength.
+	var/searing_chance = 25
+	var/searing_fire_stacks = 2
+	/// Charged: objects with a cell recharge all the time, wherever they are.
+	/// Energy guns work like the captain's antique laser: one shot's worth (charge_cost) every (this many 2-second ticks
+	/// / strength). The antique laser recharges every 4 ticks.
+	var/charged_recharge_ticks = 4
+	/// Cells, and other things with a cell, work like the RTG power cell: this much charge every 2-second tick, times
+	/// strength. The RTG cell gives 100.
+	var/charged_cell_rate = 50
+	/// Luminous: light range and power at strength 1.
+	var/luminous_range = 2
+	var/luminous_power = 1
+	/// Heavy adds to worn slowdown (a multiplier, 1 = none), times strength. Lightweight removes this fraction of any
+	/// slowdown above 1, times strength.
+	var/heavy_slowdown = 0.1
+	var/lightweight_slowdown_fraction = 0.3
+	/// Phasic: chance per use, times strength (phazon uses 5 x item quality).
+	var/phasic_chance = 5
+
+	// ---------------- Coins ----------------
+	/// Coin credit value by sheet value, interpolated between these points (taken from the base coins).
+	var/list/coin_value_curve = list(
+		list(0.2, 0.01),
+		list(1, 0.04),
+		list(6, 0.35),
+		list(50, 1),
+	)
+
 	// ---------------- Economy ----------------
 	/// Value per sheet before stat quality, indexed by tier. For scale: iron 0.2, plasma 1, gold/silver 6, diamond/phazon 50.
 	var/list/value_by_tier = list(0.5, 4, 20, 40)
