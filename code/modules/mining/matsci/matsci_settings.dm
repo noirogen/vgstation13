@@ -214,19 +214,28 @@ var/datum/matsci_settings/matsci_settings_datum
 	var/list/trait_value_by_tier = list(0.5, 1, 3, 6)
 
 	// ---------------- Sprites ----------------
-	/// Shape name -> list of sprite sets. One set is picked at random when a material is generated.
-	/// "ore" and "sheet" are icon states in icons/obj/mining.dmi and icons/obj/stacks_sheets.dmi,
-	/// "overlay" and "embed" are icon states in icons/turf/mine_overlays.dmi. Add more sets as sprites come in.
-	var/list/sprite_sets = list(
-		"metallic" = list(
-			list("ore" = "Silver ore", "sheet" = "sheet-silver", "overlay" = "Silver", "embed" = "embed_Silver"),
-		),
-		"crystalline" = list(
-			list("ore" = "Silver ore", "sheet" = "sheet-silver", "overlay" = "Silver", "embed" = "embed_Silver"),
-		),
+	/// Greyscale mineral sprites in icons/obj/matsci/minerals.dmi (tinted with the material's colour), as state -> shape.
+	/// Each material picks its ore, sheet and rock overlay sprites separately, at random; sprites of the material's own
+	/// shape are sprite_shape_weight times as likely. Rock overlays use the "embed-" state of the same mineral for the
+	/// mining scanner's rockernaut sprite, or embed_fallback if it has none.
+	var/list/ore_sprites = list(
+		"ore-iron" = "metallic", "ore-uranium" = "metallic", "ore-gold" = "metallic", "ore-silver" = "metallic", "ore-adamantine" = "metallic",
+		"ore-plasma" = "crystalline", "ore-diamond" = "crystalline", "ore-phazon" = "crystalline",
 	)
+	var/list/sheet_sprites = list(
+		"sheet-iron" = "metallic", "sheet-uranium" = "metallic", "sheet-gold" = "metallic", "sheet-silver" = "metallic", "sheet-adamantine" = "metallic", "sheet-mythril" = "metallic",
+		"sheet-plasma" = "crystalline", "sheet-diamond" = "crystalline", "sheet-phazon" = "crystalline",
+	)
+	var/list/overlay_sprites = list(
+		"overlay-iron" = "metallic", "overlay-uranium" = "metallic", "overlay-gold" = "metallic", "overlay-silver" = "metallic", "overlay-adamantine" = "metallic",
+		"overlay-plasma" = "crystalline", "overlay-diamond" = "crystalline", "overlay-phazon" = "crystalline",
+	)
+	var/embed_fallback = "embed-iron"
+	/// How much likelier a sprite of the material's own shape is than any other.
+	var/sprite_shape_weight = 3
+	/// A material's shape: from its traits first, then its primaries, else the default.
 	var/default_sprite_shape = "metallic"
-	/// Primary property -> preferred shape.
+	/// Primary property -> shape.
 	var/list/primary_sprite_shapes = list(
 		MAT_GLASS = "crystalline",
 		MAT_DIAMOND = "crystalline",

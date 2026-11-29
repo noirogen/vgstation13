@@ -51,12 +51,12 @@ var/matsci_material_counter = 0
 	/// Materials can only be renamed once.
 	var/renamed = FALSE
 
-	/// Sprite shape and icon states, picked at generation from matsci_settings().sprite_sets.
+	/// Sprite shape and icon states in icons/obj/matsci/minerals.dmi, picked at generation (matsci_pick_sprites()).
 	var/sprite_shape
-	var/ore_state = "Silver ore"
+	var/ore_state = "ore-silver"
 	var/sheet_state = "sheet-silver"
-	var/overlay_state = "Silver"
-	var/embed_state = "embed_Silver"
+	var/overlay_state = "overlay-silver"
+	var/embed_state = "embed-silver"
 
 	/// Where this material spawns ("Asteroid", planet names...).
 	var/list/found_on = list()

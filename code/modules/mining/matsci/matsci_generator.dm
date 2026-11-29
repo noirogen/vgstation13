@@ -219,34 +219,38 @@ var/list/matsci_used_names
 	blue = clamp(round(blue + rand(-jitter, jitter)), 0, 255)
 	return rgb(red, green, blue)
 
-/// Picks a sprite set by shape: trait shape first, then primary shape, then the default.
-/proc/matsci_pick_sprites(var/datum/material/procgen/M)
+/// The material's sprite shape: from its traits first, then its primaries, else the default.
+/proc/matsci_sprite_shape(var/datum/material/procgen/M)
 	var/datum/matsci_settings/S = matsci_settings()
-	var/shape
 	for(var/trait_id in M.traits)
 		if(S.trait_sprite_shapes[trait_id])
-			shape = S.trait_sprite_shapes[trait_id]
-			break
-	if(!shape)
-		for(var/mat_id in M.primaries)
-			if(S.primary_sprite_shapes[mat_id])
-				shape = S.primary_sprite_shapes[mat_id]
-				break
-	if(!shape || !length(S.sprite_sets[shape]))
-		shape = S.default_sprite_shape
-	var/list/sets = S.sprite_sets[shape]
-	if(!length(sets))
-		return
-	var/list/chosen = pick(sets)
-	M.sprite_shape = shape
-	if(chosen["ore"])
-		M.ore_state = chosen["ore"]
-	if(chosen["sheet"])
-		M.sheet_state = chosen["sheet"]
-	if(chosen["overlay"])
-		M.overlay_state = chosen["overlay"]
-	if(chosen["embed"])
-		M.embed_state = chosen["embed"]
+			return S.trait_sprite_shapes[trait_id]
+	for(var/mat_id in M.primaries)
+		if(S.primary_sprite_shapes[mat_id])
+			return S.primary_sprite_shapes[mat_id]
+	return S.default_sprite_shape
+
+/// Picks a sprite from sprites (state -> shape), sprites of the given shape being sprite_shape_weight times as likely.
+/proc/matsci_pick_sprite(var/list/sprites, var/shape)
+	var/datum/matsci_settings/S = matsci_settings()
+	var/list/weights = list()
+	for(var/state in sprites)
+		weights[state] = sprites[state] == shape ? S.sprite_shape_weight : 1
+	return pickweight(weights)
+
+/// Picks the material's ore, sheet and rock overlay sprites, each at random and independently of the others, favouring
+/// sprites of the material's shape.
+/proc/matsci_pick_sprites(var/datum/material/procgen/M)
+	var/datum/matsci_settings/S = matsci_settings()
+	M.sprite_shape = matsci_sprite_shape(M)
+	if(length(S.ore_sprites))
+		M.ore_state = matsci_pick_sprite(S.ore_sprites, M.sprite_shape)
+	if(length(S.sheet_sprites))
+		M.sheet_state = matsci_pick_sprite(S.sheet_sprites, M.sprite_shape)
+	if(length(S.overlay_sprites))
+		M.overlay_state = matsci_pick_sprite(S.overlay_sprites, M.sprite_shape)
+	var/embed = replacetext(M.overlay_state, "overlay-", "embed-")
+	M.embed_state = has_icon('icons/obj/matsci/minerals.dmi', embed) ? embed : S.embed_fallback
 
 // ---------------- Names ----------------
 
