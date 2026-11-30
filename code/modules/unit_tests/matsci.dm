@@ -531,12 +531,12 @@
 /datum/unit_test/matsci/research/start()
 	var/turf/T = run_loc_bottom_left
 	var/datum/material/procgen/M = matsci_generate_material(3, list(MAT_PLASMA), list())
-	var/obj/machinery/matsci_analyser/A = new(T)
+	var/obj/machinery/matsci_analyzer/A = new(T)
 	A.stat = 0
 	var/obj/item/stack/sheet/mineral/procgen/sheets = new(T, 3, M.id)
 	A.attackby(sheets, null)
 	if(!A.loaded)
-		fail("The material analyser didn't take a sample")
+		fail("The material analyzer didn't take a sample")
 		return
 	var/obj/item/stack/sample = A.loaded
 	assert_eq(sample.get_stack_material_id(), M.id)
@@ -546,13 +546,13 @@
 		fail("An unresearched material gave a full field reading")
 	A.finish_scan()
 	if(!M.researched)
-		fail("Analysing a sample didn't research its material")
+		fail("Analyzing a sample didn't research its material")
 	if(A.loaded)
-		fail("The analysed sample is still in the analyser")
+		fail("The analyzed sample is still in the analyzer")
 	assert_eq(matsci_test_count(T, /obj/item/stack/sheet/mineral/procgen, M.id), 3) // The sample came back
 	var/obj/item/weapon/paper/matsci_report/report = locate() in T
 	if(!report)
-		fail("The material analyser printed no report")
+		fail("The material analyzer printed no report")
 	else
 		var/list/tech = params2list(report.origin_tech)
 		assert_eq(text2num(tech[Tc_MATERIALS]), 5)
@@ -590,31 +590,31 @@
 	qdel(ore)
 	qdel(DA)
 
-	// Items: the analyser researches what they're made of, prints a breakdown and gives them back
+	// Items: the analyzer researches what they're made of, prints a breakdown and gives them back
 	var/datum/material/procgen/hidden = matsci_generate_material(2, list(MAT_IRON), list())
 	var/obj/item/weapon/coin/procgen/coin = hidden.create_coin(T)
-	var/obj/machinery/matsci_analyser/item_analyser = new(T)
-	item_analyser.stat = 0
-	coin.forceMove(item_analyser)
-	item_analyser.loaded = coin
-	if(!item_analyser.loaded_is_item())
-		fail("The analyser treats a coin as a material sample")
-	if(!(hidden in item_analyser.loaded_materials()))
-		fail("The analyser doesn't see what a coin is made of")
-	item_analyser.finish_scan()
+	var/obj/machinery/matsci_analyzer/item_analyzer = new(T)
+	item_analyzer.stat = 0
+	coin.forceMove(item_analyzer)
+	item_analyzer.loaded = coin
+	if(!item_analyzer.loaded_is_item())
+		fail("The analyzer treats a coin as a material sample")
+	if(!(hidden in item_analyzer.loaded_materials()))
+		fail("The analyzer doesn't see what a coin is made of")
+	item_analyzer.finish_scan()
 	if(!hidden.researched)
-		fail("Analysing an item didn't research its material")
-	if(coin.loc != T || item_analyser.loaded)
-		fail("The analysed item wasn't given back")
+		fail("Analyzing an item didn't research its material")
+	if(coin.loc != T || item_analyzer.loaded)
+		fail("The analyzed item wasn't given back")
 	var/obj/item/weapon/paper/matsci_item_report/item_report = locate() in T
 	if(!item_report)
-		fail("The analyser printed no breakdown of the item")
+		fail("The analyzer printed no breakdown of the item")
 	else if(!findtext(item_report.info, hidden.name))
 		fail("The item breakdown doesn't list its material")
 	for(var/obj/item/weapon/paper/P in T)
 		qdel(P)
 	qdel(coin)
-	qdel(item_analyser)
+	qdel(item_analyzer)
 
 /datum/unit_test/matsci/coins/start()
 	var/turf/T = run_loc_bottom_left
@@ -721,7 +721,7 @@
 	if(!traits || !traits["luminous"])
 		fail("Fabricated cell didn't get its material's traits")
 	assert_eq(lowertext(C.color), lowertext(M.color))
-	// What the scaling changed is recorded for the material analyser, and the cell is all its material
+	// What the scaling changed is recorded for the material analyzer, and the cell is all its material
 	var/list/changes = matsci_item_stat_changes(C)
 	var/list/first_change = changes.len ? changes[1] : null
 	if(!first_change || first_change[1] != "Max charge" || first_change[2] != base_max || first_change[3] != C.maxcharge)

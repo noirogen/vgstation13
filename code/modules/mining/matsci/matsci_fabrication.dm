@@ -28,7 +28,7 @@ var/list/matsci_scaling_table = list(
 	list(/obj/item/clothing, "armor", "armor_mod", FALSE),
 	list(/obj/item/weapon/reagent_containers/glass, "volume", "quality_mod", FALSE),
 )
-/// How the scaled vars are named in the material analyser's item breakdown.
+/// How the scaled vars are named in the material analyzer's item breakdown.
 var/list/matsci_scaling_labels = list(
 	"maxcharge" = "Max charge",
 	"charge_cost" = "Energy per shot",
@@ -62,7 +62,7 @@ var/list/matsci_scaling_labels = list(
 	return mults
 
 /// Scales O's family vars (matsci_scaling_table) by the stat multipliers. Returns what changed, for the material
-/// analyser: a list of list(label, old value, new value).
+/// analyzer: a list of list(label, old value, new value).
 /proc/matsci_scale_item(var/obj/O, var/list/mults)
 	var/datum/matsci_settings/S = matsci_settings()
 	var/list/changes = list()

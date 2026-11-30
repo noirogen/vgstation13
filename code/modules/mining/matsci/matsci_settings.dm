@@ -160,10 +160,10 @@ var/datum/matsci_settings/matsci_settings_datum
 	var/self_repair_per_tick = 1
 
 	// ---------------- Research ----------------
-	/// Material analyser scan time with tier 1 parts, before the material's tier multiplier.
-	var/analyser_scan_time = 20 SECONDS
+	/// Material analyzer scan time with tier 1 parts, before the material's tier multiplier.
+	var/analyzer_scan_time = 20 SECONDS
 	/// Scan time multiplier by material tier.
-	var/list/analyser_tier_time_mult = list(1, 1.5, 2, 3)
+	var/list/analyzer_tier_time_mult = list(1, 1.5, 2, 3)
 	/// Tech levels on the printed report, by material tier: the R&D reward, given by the destructive analyzer.
 	var/list/report_materials_level_by_tier = list(2, 3, 5, 6)
 	/// Extra tech on the report for each primary property, at (material tier + 1).

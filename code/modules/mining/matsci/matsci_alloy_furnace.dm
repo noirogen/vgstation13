@@ -6,8 +6,8 @@
 /obj/machinery/matsci_alloy_furnace
 	name = "alloy furnace"
 	desc = "Melts sheets of two or three materials together into an alloy, in whatever ratio you set."
-	icon = 'icons/obj/machines/research.dmi'
-	icon_state = "protolathe"
+	icon = 'icons/obj/machines/mining_machines.dmi'
+	icon_state = "furnace" // The ore processor's, lit; unlit while unpowered or broken
 	density = TRUE
 	anchored = TRUE
 	use_power = MACHINE_POWER_USE_IDLE
@@ -39,6 +39,13 @@
 		/obj/item/weapon/stock_parts/micro_laser,
 	)
 	RefreshParts()
+
+/obj/machinery/matsci_alloy_furnace/update_icon()
+	icon_state = (stat & (NOPOWER|BROKEN|FORCEDISABLE)) ? "furnace_o" : "furnace"
+
+/obj/machinery/matsci_alloy_furnace/power_change()
+	. = ..()
+	update_icon()
 
 /obj/machinery/matsci_alloy_furnace/RefreshParts()
 	var/datum/matsci_settings/S = matsci_settings()

@@ -1,5 +1,5 @@
 <!--
-Title: Material Analyser UI
+Title: Material Analyzer UI
 Used In File(s): code\modules\mining\matsci\matsci_research.dm
 -->
 <style type="text/css">
@@ -94,14 +94,14 @@ Used In File(s): code\modules\mining\matsci\matsci_research.dm
 
 <div class="maActions">
 	{{if data.scanning}}
-		<div class="average">Analysing... {{:data.time_left}}s left</div>
+		<div class="average">Analyzing... {{:data.time_left}}s left</div>
 		{{:helper.displayBar(data.progress, 0, 100, 'average', data.progress + '%')}}
 	{{else data.has_sample}}
-		{{:helper.link('Analyse', 'search', {'scan' : 1})}}
+		{{:helper.link('Analyze', 'search', {'scan' : 1})}}
 		{{:helper.link('Eject', 'eject', {'eject' : 1})}}
 		<div class="maClear"></div>
 		<div class="maDetails">
-			Takes about {{:data.scan_time}} seconds. {{:data.is_item ? 'The item' : 'The sample'}} is returned afterwards.{{if data.is_item}} Prints a breakdown of the item, and reports on any materials it researches.{{else data.researched}} Analysing it again prints another copy of its report.{{/if}}
+			Takes about {{:data.scan_time}} seconds. {{:data.is_item ? 'The item' : 'The sample'}} is returned afterwards.{{if data.is_item}} Prints a breakdown of the item, and reports on any materials it researches.{{else data.researched}} Analyzing it again prints another copy of its report.{{/if}}
 		</div>
 	{{/if}}
 </div>

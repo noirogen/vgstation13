@@ -1,4 +1,4 @@
-// Researching procgen materials, two ways. The material analyser studies one sheet or ore and gives it back; the
+// Researching procgen materials, two ways. The material analyzer studies one sheet or ore and gives it back; the
 // destructive analyzer is quicker but uses it up. Either flags the material as researched for everyone and prints a
 // report; the report's origin_tech is the R&D reward, collected with the destructive analyzer.
 // The mining scanner gives field readings: vague hints for unresearched materials, full details for researched ones.
@@ -90,7 +90,7 @@
 			hints += T.hint
 	if(!hints.len)
 		hints += "Nothing about it stands out."
-	return "<span class='notice'>Unknown material. [jointext(hints, " ")] A material analyser or destructive analyzer could tell you more.</span>"
+	return "<span class='notice'>Unknown material. [jointext(hints, " ")] A material analyzer or destructive analyzer could tell you more.</span>"
 
 /// Called on whatever a mining scanner is used on. Returns TRUE if it gave a reading.
 /atom/proc/on_mining_scan(var/mob/user)
@@ -216,13 +216,15 @@
 	name = "item analysis ([O.name])"
 	info = "<center><b>ITEM ANALYSIS: [uppertext(O.name)]</b><br>[bicon(O)]</center><hr>[matsci_item_report_text(O)]<hr>"
 
-// The analyser
+// The analyzer
 
-/obj/machinery/matsci_analyser
-	name = "material analyser"
+/obj/machinery/matsci_analyzer
+	name = "material analyzer"
 	desc = "Studies a sample of an unfamiliar material, or something made from procgen materials, prints a report and gives it back."
 	icon = 'icons/obj/machines/research.dmi'
-	icon_state = "protolathe"
+	icon_state = "d_analyzer" // The destructive analyzer's, tinted
+	icon_state_open = "d_analyzer_t"
+	color = "#00FFFF"
 	density = TRUE
 	anchored = TRUE
 	use_power = MACHINE_POWER_USE_IDLE
@@ -235,17 +237,17 @@
 	var/scan_started = 0 // world.time the current analysis started
 	var/scan_duration = 0 // How long the current analysis takes
 
-/obj/machinery/matsci_analyser/New()
+/obj/machinery/matsci_analyzer/New()
 	. = ..()
 	component_parts = newlist(
-		/obj/item/weapon/circuitboard/matsci_analyser,
+		/obj/item/weapon/circuitboard/matsci_analyzer,
 		/obj/item/weapon/stock_parts/scanning_module,
 		/obj/item/weapon/stock_parts/scanning_module,
 		/obj/item/weapon/stock_parts/micro_laser,
 	)
 	RefreshParts()
 
-/obj/machinery/matsci_analyser/RefreshParts()
+/obj/machinery/matsci_analyzer/RefreshParts()
 	var/total = 0
 	var/count = 0
 	for(var/obj/item/weapon/stock_parts/scanning_module/SM in component_parts)
@@ -253,46 +255,55 @@
 		count++
 	scan_speed = count ? max(1, total / count) : 1
 
-/obj/machinery/matsci_analyser/Destroy()
+/obj/machinery/matsci_analyzer/Destroy()
 	eject()
 	return ..()
 
-/obj/machinery/matsci_analyser/examine(mob/user)
+/obj/machinery/matsci_analyzer/update_icon()
+	if(panel_open)
+		icon_state = icon_state_open
+	else if(loaded)
+		icon_state = "d_analyzer_l"
+	else
+		icon_state = "d_analyzer"
+
+/obj/machinery/matsci_analyzer/examine(mob/user)
 	..()
 	if(loaded)
 		to_chat(user, "<span class='info'>It holds [loaded_is_item() ? "\a [loaded]" : "a sample of [loaded.name]"].</span>")
 
-/obj/machinery/matsci_analyser/proc/eject()
+/obj/machinery/matsci_analyzer/proc/eject()
 	if(loaded)
 		loaded.forceMove(get_turf(src))
 		loaded = null
+		update_icon()
 
 /// TRUE if what's loaded is an item rather than a sample of a material.
-/obj/machinery/matsci_analyser/proc/loaded_is_item()
+/obj/machinery/matsci_analyzer/proc/loaded_is_item()
 	return loaded && !istype(loaded, /obj/item/stack/sheet/mineral/procgen) && !istype(loaded, /obj/item/stack/ore/procgen)
 
 /// The material of a loaded sample (null for items).
-/obj/machinery/matsci_analyser/proc/sample_material()
+/obj/machinery/matsci_analyzer/proc/sample_material()
 	if(!loaded || loaded_is_item())
 		return null
 	var/obj/item/stack/S = loaded
 	return matsci_get_material(S.get_stack_material_id())
 
 /// Every procgen material in what's loaded.
-/obj/machinery/matsci_analyser/proc/loaded_materials()
+/obj/machinery/matsci_analyzer/proc/loaded_materials()
 	if(loaded_is_item())
 		return matsci_item_procgen_materials(loaded)
 	var/datum/material/procgen/M = sample_material()
 	return M ? list(M) : list()
 
-/obj/machinery/matsci_analyser/proc/scan_time()
+/obj/machinery/matsci_analyzer/proc/scan_time()
 	var/datum/matsci_settings/S = matsci_settings()
 	var/tier = 1
 	for(var/datum/material/procgen/M in loaded_materials())
 		tier = max(tier, M.tier)
-	return round(S.analyser_scan_time * S.analyser_tier_time_mult[clamp(tier, 1, S.analyser_tier_time_mult.len)] / scan_speed)
+	return round(S.analyzer_scan_time * S.analyzer_tier_time_mult[clamp(tier, 1, S.analyzer_tier_time_mult.len)] / scan_speed)
 
-/obj/machinery/matsci_analyser/attackby(var/obj/item/I, var/mob/user)
+/obj/machinery/matsci_analyzer/attackby(var/obj/item/I, var/mob/user)
 	if(istype(I, /obj/item/stack/sheet/mineral/procgen) || istype(I, /obj/item/stack/ore/procgen))
 		var/obj/item/stack/S = I
 		if(!can_load(user))
@@ -307,11 +318,12 @@
 			loaded = S
 		else
 			return
+		update_icon()
 		to_chat(user, "<span class='notice'>You load a sample of \the [loaded] into \the [src].</span>")
 		nanomanager.update_uis(src)
 		return
 	if(istype(I, /obj/item/stack/sheet) || istype(I, /obj/item/stack/ore))
-		to_chat(user, "<span class='warning'>\The [src] only analyses unfamiliar materials.</span>")
+		to_chat(user, "<span class='warning'>\The [src] only analyzes unfamiliar materials.</span>")
 		return
 	if(length(matsci_item_procgen_materials(I)))
 		if(!can_load(user))
@@ -319,12 +331,13 @@
 		if(!user.drop_item(I, src))
 			return
 		loaded = I
+		update_icon()
 		to_chat(user, "<span class='notice'>You load \the [I] into \the [src].</span>")
 		nanomanager.update_uis(src)
 		return
 	return ..()
 
-/obj/machinery/matsci_analyser/proc/can_load(var/mob/user)
+/obj/machinery/matsci_analyzer/proc/can_load(var/mob/user)
 	if(stat & (NOPOWER|BROKEN|FORCEDISABLE) || panel_open)
 		return FALSE
 	if(loaded)
@@ -332,15 +345,15 @@
 		return FALSE
 	return TRUE
 
-/obj/machinery/matsci_analyser/attack_hand(mob/user)
+/obj/machinery/matsci_analyzer/attack_hand(mob/user)
 	if(..())
 		return
 	ui_interact(user)
 
-/obj/machinery/matsci_analyser/interact(mob/user)
+/obj/machinery/matsci_analyzer/interact(mob/user)
 	ui_interact(user)
 
-/obj/machinery/matsci_analyser/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = NANOUI_FOCUS)
+/obj/machinery/matsci_analyzer/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = NANOUI_FOCUS)
 	if(stat & (NOPOWER|BROKEN|FORCEDISABLE))
 		return
 	var/list/data = list()
@@ -405,12 +418,12 @@
 
 	ui = nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
 	if(!ui)
-		ui = new(user, src, ui_key, "matsci_analyser.tmpl", name, 480, 600)
+		ui = new(user, src, ui_key, "matsci_analyzer.tmpl", name, 480, 600)
 		ui.set_initial_data(data)
 		ui.open()
 	ui.set_auto_update(scanning) // Only the progress bar needs ticking
 
-/obj/machinery/matsci_analyser/Topic(href, href_list)
+/obj/machinery/matsci_analyzer/Topic(href, href_list)
 	if(..())
 		return 1
 	if(href_list["eject"] && !scanning)
@@ -419,20 +432,21 @@
 		start_scan(usr)
 	return 1
 
-/obj/machinery/matsci_analyser/proc/start_scan(var/mob/user)
+/obj/machinery/matsci_analyzer/proc/start_scan(var/mob/user)
 	if(!length(loaded_materials()))
 		return
 	scanning = TRUE
 	scan_started = world.time
 	scan_duration = scan_time()
 	use_power = MACHINE_POWER_USE_ACTIVE
-	visible_message("<span class='notice'>\The [src] begins analysing [loaded_is_item() ? "\the [loaded]" : "the sample of [loaded.name]"].</span>")
+	flick("d_analyzer_process", src)
+	visible_message("<span class='notice'>\The [src] begins analyzing [loaded_is_item() ? "\the [loaded]" : "the sample of [loaded.name]"].</span>")
 	spawn(scan_duration)
 		finish_scan()
 
 /// Researches every unresearched material in what's loaded (printing their reports), prints an item's own report, and
 /// gives it back.
-/obj/machinery/matsci_analyser/proc/finish_scan()
+/obj/machinery/matsci_analyzer/proc/finish_scan()
 	scanning = FALSE
 	use_power = MACHINE_POWER_USE_IDLE
 	if(gcDestroyed)
@@ -442,27 +456,27 @@
 		visible_message("<span class='warning'>\The [src] buzzes: the analysis was interrupted.</span>")
 		nanomanager.update_uis(src)
 		return
-	var/obj/item/analysed = loaded
+	var/obj/item/analyzed = loaded
 	var/is_item = loaded_is_item()
 	eject() // It comes back
 	for(var/datum/material/procgen/M in materials)
 		if(!is_item || !M.researched) // A sample always prints its material's report; an item only for new findings
 			matsci_research_material(M, src)
 	if(is_item)
-		new /obj/item/weapon/paper/matsci_item_report(get_turf(src), analysed)
-		visible_message("<span class='notice'>\The [src] prints an analysis of \the [analysed].</span>")
+		new /obj/item/weapon/paper/matsci_item_report(get_turf(src), analyzed)
+		visible_message("<span class='notice'>\The [src] prints an analysis of \the [analyzed].</span>")
 	nanomanager.update_uis(src)
 
-/obj/machinery/matsci_analyser/crowbarDestroy(mob/user, obj/item/tool/crowbar/I)
+/obj/machinery/matsci_analyzer/crowbarDestroy(mob/user, obj/item/tool/crowbar/I)
 	if(scanning)
 		to_chat(user, "<span class='warning'>Wait for the analysis to finish first.</span>")
 		return FALSE
 	return ..()
 
-/obj/item/weapon/circuitboard/matsci_analyser
-	name = "Circuit board (Material Analyser)"
-	desc = "A circuit board used to run a machine that analyses unfamiliar materials."
-	build_path = /obj/machinery/matsci_analyser
+/obj/item/weapon/circuitboard/matsci_analyzer
+	name = "Circuit board (Material Analyzer)"
+	desc = "A circuit board used to run a machine that analyzes unfamiliar materials."
+	build_path = /obj/machinery/matsci_analyzer
 	board_type = MACHINE
 	origin_tech = Tc_MATERIALS + "=3;" + Tc_ENGINEERING + "=2;" + Tc_PROGRAMMING + "=2"
 	req_components = list(
