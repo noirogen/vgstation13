@@ -141,6 +141,8 @@ var/datum/matsci_settings/matsci_settings_datum
 	var/list/alloy_tier_time_mult = list(1, 1.25, 1.5, 2)
 	/// Alloy furnace storage: sheets per matter bin, times the bin's rating.
 	var/alloy_storage_per_bin = 50
+	/// Sheet sprite the alloy furnace previews a new alloy's colour on (its real sprite is picked when it's first made).
+	var/alloy_preview_sheet = "sheet-silver"
 
 	// ---------------- Sheet crafting ----------------
 	/// Glass-primary variants (windows, windoors, table doors, glass floors) get the glass version's health times

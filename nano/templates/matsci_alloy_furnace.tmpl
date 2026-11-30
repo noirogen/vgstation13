@@ -1,0 +1,156 @@
+<!--
+Title: Alloy Furnace UI
+Used In File(s): code\modules\mining\matsci\matsci_alloy_furnace.dm
+-->
+<style type="text/css">
+	.afSprite { width: 32px; height: 32px; image-rendering: pixelated; -ms-interpolation-mode: nearest-neighbor; vertical-align: middle; }
+	.afSpriteBig { width: 64px; height: 64px; image-rendering: pixelated; -ms-interpolation-mode: nearest-neighbor; }
+	.afRows { width: 100%; border-collapse: collapse; }
+	.afRows td { padding: 2px 4px; vertical-align: middle; border-bottom: 1px solid #333333; }
+	.afRows tr.afInMix td { background: #2a2418; }
+	.afIconCell { width: 36px; }
+	.afName { color: #e9c183; }
+	.afTag { color: #8BA5C4; font-size: 10px; margin-left: 4px; }
+	.afRows .displayBar { width: 120px; }
+	.afButtons { white-space: nowrap; }
+	.afSlots { width: 100%; border-collapse: collapse; table-layout: fixed; }
+	.afSlots td { padding: 0 4px; vertical-align: top; text-align: center; }
+	.afCard { background: #1c1c1c; border: 1px solid #40628a; padding: 6px 4px; height: 118px; }
+	.afCardEmpty { border: 1px dashed #555555; color: #777777; padding-top: 40px; height: 78px; }
+	.afCardName { color: #e9c183; height: 18px; overflow: hidden; white-space: nowrap; }
+	.afParts { display: inline-block; }
+	.afParts .link, .afParts .disabled { float: none; display: inline-block; vertical-align: top; }
+	.afStem { width: 2px; height: 14px; margin: 0 auto; background: #e08a2c; }
+	.afStemEmpty { background: #444444; }
+	.afJoin { position: relative; height: 2px; }
+	.afJoinLine { position: absolute; top: 0; height: 2px; background: #e08a2c; }
+	.afResult { width: 72%; margin: 0 auto; background: #1c1c1c; border: 2px solid #e08a2c; padding: 8px; text-align: center; }
+	.afResultName { font-size: 14px; font-weight: bold; color: #e9c183; }
+	.afSwatch { display: inline-block; width: 12px; height: 12px; border: 1px solid #000000; vertical-align: middle; }
+	.afCentre { text-align: center; }
+	.afCentre .link, .afCentre .disabled, .afCentre .selected, .afCentre .linkDanger { float: none; display: inline-block; vertical-align: top; }
+	.afClear { clear: both; }
+</style>
+
+<h3>Stored materials</h3>
+<div class="item">
+	{{:helper.displayBar(data.stored_total, 0, data.capacity, data.stored_total >= data.capacity ? 'bad' : '', data.stored_total + ' / ' + data.capacity + ' sheets')}}
+	{{:helper.link('Empty storage', 'eject', {'empty_storage' : 1}, data.stored_total > 0 && !data.working ? null : 'disabled')}}
+</div>
+<div class="afClear"></div>
+{{if data.materials.length}}
+	<table class="afRows">
+	{{for data.materials}}
+		<tr class="{{:value.in_mix ? 'afInMix' : ''}}">
+			<td class="afIconCell">{{if value.icon}}<img class="afSprite" src="data:image/png;base64,{{:value.icon}}">{{/if}}</td>
+			<td>
+				<span class="afName">{{:value.name}}</span>
+				{{if value.alloy}}<span class="afTag">alloy</span>{{/if}}
+			</td>
+			<td>{{:helper.displayBar(value.amount, 0, data.capacity, '', value.amount + (value.amount == 1 ? ' sheet' : ' sheets'))}}</td>
+			<td class="afButtons">
+				{{if value.in_mix}}
+					{{:helper.link('Remove', 'minus', {'remove' : value.id}, data.working ? 'disabled' : null)}}
+				{{else}}
+					{{:helper.link('Add', 'plus', {'add' : value.id}, value.can_add ? null : 'disabled')}}
+				{{/if}}
+				{{:helper.link('Eject...', 'eject', {'eject' : value.id}, data.working ? 'disabled' : null)}}
+			</td>
+		</tr>
+	{{/for}}
+	</table>
+{{else}}
+	<div class="item"><i>Empty. Load sheets of the materials you want to alloy.</i></div>
+{{/if}}
+
+<h3>Mix</h3>
+<div class="item">
+	{{:helper.link('Clear mix', 'close', {'clear' : 1}, data.result.state != 'empty' && !data.working ? null : 'disabled')}}
+</div>
+<div class="afClear"></div>
+<table class="afSlots">
+	<tr>
+	{{for data.slots}}
+		<td style="width: {{:data.slot_width}}%;">
+			{{if value.filled}}
+				<div class="afCard">
+					<div class="afCardName">{{:value.name}}</div>
+					{{if value.icon}}<img class="afSprite" src="data:image/png;base64,{{:value.icon}}">{{/if}}
+					<div>{{:value.parts}} part{{:value.parts == 1 ? '' : 's'}}</div>
+					<div class="afParts">
+						{{:helper.link('', 'minus', {'parts' : value.id, 'change' : -1}, value.can_less ? null : 'disabled')}}
+						{{:helper.link('Set', 'pencil', {'parts' : value.id, 'change' : 'set'}, data.working ? 'disabled' : null)}}
+						{{:helper.link('', 'plus', {'parts' : value.id, 'change' : 1}, value.can_more ? null : 'disabled')}}
+						{{:helper.link('', 'close', {'remove' : value.id}, data.working ? 'disabled' : null)}}
+					</div>
+				</div>
+			{{else}}
+				<div class="afCard afCardEmpty">Empty<br><span style="font-size: 10px;">Add a stored material</span></div>
+			{{/if}}
+		</td>
+	{{/for}}
+	</tr>
+	<tr>
+	{{for data.slots}}
+		<td><div class="afStem {{:value.filled ? '' : 'afStemEmpty'}}"></div></td>
+	{{/for}}
+	</tr>
+</table>
+<div class="afJoin">{{if data.result.state != 'empty'}}<div class="afJoinLine" style="left: {{:data.join_left}}%; right: {{:data.join_right}}%;"></div>{{/if}}</div>
+<div class="afStem {{:data.result.state == 'empty' ? 'afStemEmpty' : ''}}"></div>
+
+<div class="afResult">
+	{{if data.result.state == 'empty'}}
+		<div style="padding: 24px 0; color: #777777;">Add two or three materials to see the alloy.</div>
+	{{else}}
+		<img class="afSpriteBig" src="data:image/png;base64,{{:data.result.icon}}">
+		<div class="afResultName">
+			{{if data.result.state == 'known'}}
+				{{:data.result.name}}
+			{{else data.result.state == 'new'}}
+				New alloy
+			{{else}}
+				???
+			{{/if}}
+		</div>
+		<div><span class="afSwatch" style="background: {{:data.result.color}};"></span> {{:data.result.color}}</div>
+
+		{{if data.result.state == 'error'}}
+			<div class="bad">{{:data.result.error}}</div>
+		{{else}}
+			<div>Tier {{:data.result.tier}} &middot; ratio {{:data.result.ratio}} &middot; {{:data.result.sheets_per_batch}} sheets per batch</div>
+			{{if data.result.state == 'new'}}
+				<div class="highlight">Not made before: you'll name it when it's first made.</div>
+			{{else data.result.researched}}
+				<div style="font-size: 11px;">{{:data.result.stats}}</div>
+				<div style="font-size: 11px;">Traits: {{:data.result.traits}}</div>
+			{{else}}
+				<div class="average">Some of its components are unresearched, so its properties are unknown.</div>
+			{{/if}}
+
+			<div class="afCentre" style="margin-top: 6px;">
+				{{if data.working}}
+					<div class="average">Alloying... {{:data.batches_left}} batch{{:data.batches_left == 1 ? '' : 'es'}} left</div>
+					{{:helper.link('Stop', 'stop', {'stop' : 1}, null, 'linkDanger')}}
+				{{else}}
+					<div>
+						Batches:
+						{{:helper.link('', 'minus', {'batches' : -1}, data.result.batches > 1 ? null : 'disabled')}}
+						{{:helper.link(data.result.batches, 'pencil', {'batches' : 'set'})}}
+						{{:helper.link('', 'plus', {'batches' : 1}, data.result.batches < data.result.max_batches ? null : 'disabled')}}
+						{{:helper.link('Max', 'seek-end', {'batches' : 'max'}, data.result.max_batches > 0 ? null : 'disabled')}}
+						<span style="font-size: 11px;">(enough for {{:data.result.max_batches}})</span>
+					</div>
+					<div style="font-size: 11px;">{{:data.result.batch_time}}s per batch, {{:data.result.total_time}}s in all</div>
+					{{:helper.link('Start alloying', 'play', {'start' : 1}, data.result.max_batches > 0 ? null : 'disabled')}}
+					{{if data.result.state == 'known' && data.result.researched}}
+						{{:helper.link('Print details', 'print', {'print' : 1})}}
+					{{/if}}
+					{{if data.result.max_batches < 1}}
+						<div class="bad">Not enough material for a batch.</div>
+					{{/if}}
+				{{/if}}
+			</div>
+		{{/if}}
+	{{/if}}
+</div>

@@ -224,6 +224,25 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
  * made before, or null if the recipe is invalid. name must already be checked with matsci_alloy_name_error(); with no
  * name, one is generated.
  */
+/// The colour an alloy of these parts gets: its components' colours blended by share.
+/proc/matsci_alloy_color(var/list/parts)
+	var/total = matsci_total_parts(parts)
+	var/list/colours = list()
+	for(var/mat_id in parts)
+		var/datum/material/M = material_list[mat_id]
+		if(M && total)
+			colours[matsci_material_color(M)] += parts[mat_id] / total
+	return matsci_blend_colors(colours) || "#808080"
+
+/// The tier an alloy of these parts gets: its highest component's.
+/proc/matsci_alloy_tier(var/list/parts)
+	. = 1
+	for(var/mat_id in parts)
+		var/datum/material/M = material_list[mat_id]
+		if(M)
+			. = max(., matsci_material_tier(M))
+	. = clamp(., 1, 4)
+
 /proc/matsci_make_alloy(var/list/parts, var/name)
 	if(matsci_alloy_recipe_error(parts))
 		return null
@@ -246,8 +265,7 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 	var/list/primary_shares = list()
 	var/list/trait_shares = list()
 	var/list/trait_strengths = list()
-	var/list/colours = list()
-	A.tier = 1
+	A.tier = matsci_alloy_tier(reduced)
 	A.researched = TRUE
 	for(var/mat_id in reduced)
 		var/datum/material/M = material_list[mat_id]
@@ -264,8 +282,6 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 		for(var/trait_id in component_traits)
 			trait_shares[trait_id] += share
 			trait_strengths[trait_id] = max(trait_strengths[trait_id], component_traits[trait_id])
-		colours[matsci_material_color(M)] += share
-		A.tier = max(A.tier, matsci_material_tier(M))
 		if(!matsci_material_researched(M))
 			A.researched = FALSE
 	for(var/stat in stat_names)
@@ -276,7 +292,6 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 	A.armor_mod = round(A.armor_mod, 0.01)
 	A.melt_temperature = round(A.melt_temperature)
 	A.alloyability = round(alloyability, 0.01)
-	A.tier = clamp(A.tier, 1, 4)
 
 	A.primaries = list()
 	for(var/primary in primary_shares)
@@ -294,7 +309,7 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 			A.traits[trait_id] = trait_strengths[trait_id]
 
 	A.value = matsci_calculate_value(A)
-	A.color = matsci_blend_colors(colours) || "#808080"
+	A.color = matsci_alloy_color(reduced)
 	matsci_pick_sprites(A)
 	if(name)
 		matsci_claim_name(name)

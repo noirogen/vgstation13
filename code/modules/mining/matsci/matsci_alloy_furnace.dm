@@ -98,14 +98,17 @@
 		S.use(amount)
 		stored[M.id] += amount
 		to_chat(user, "<span class='notice'>You load [amount] sheet\s of [lowertext(M.processed_name)] into \the [src].</span>")
-		updateUsrDialog()
+		nanomanager.update_uis(src)
 		return
 	return ..()
 
 /obj/machinery/matsci_alloy_furnace/attack_hand(mob/user)
 	if(..())
 		return
-	interact(user)
+	ui_interact(user)
+
+/obj/machinery/matsci_alloy_furnace/interact(mob/user)
+	ui_interact(user)
 
 /// How many batches the stored materials can make.
 /obj/machinery/matsci_alloy_furnace/proc/max_batches()
@@ -117,84 +120,105 @@
 
 /obj/machinery/matsci_alloy_furnace/proc/batch_time(var/datum/material/procgen/alloy/A)
 	var/datum/matsci_settings/S = matsci_settings()
-	var/tier = A ? A.tier : 1
+	var/tier = A ? A.tier : matsci_alloy_tier(mix)
 	var/tier_mult = S.alloy_tier_time_mult[clamp(tier, 1, S.alloy_tier_time_mult.len)]
 	return round(S.alloy_time_per_part * matsci_total_parts(mix) * tier_mult / speed)
 
-/obj/machinery/matsci_alloy_furnace/proc/furnace_link(var/text, var/params)
-	return "<a href='?src=\ref[src];[params]'>[text]</a>"
-
-/obj/machinery/matsci_alloy_furnace/interact(mob/user)
+/obj/machinery/matsci_alloy_furnace/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = NANOUI_FOCUS)
 	if(stat & (NOPOWER|BROKEN|FORCEDISABLE))
 		return
-	user.set_machine(src)
 	var/datum/matsci_settings/S = matsci_settings()
-	var/list/dat = list("<h2>Alloy Furnace</h2>")
+	var/list/data = list()
+	data["working"] = working
+	data["batches_left"] = batches_left
+	data["stored_total"] = stored_total()
+	data["capacity"] = capacity
 
-	dat += "<h3>Stored materials ([stored_total()]/[capacity] sheets)</h3>"
-	if(!stored.len)
-		dat += "Empty. Load sheets of the materials you want to alloy.<br>"
-	else
-		dat += "<table>"
-		for(var/mat_id in stored)
-			var/datum/material/M = material_list[mat_id]
-			if(!M)
-				continue
-			dat += "<tr><td>[M.processed_name]</td><td>[stored[mat_id]]</td><td>"
-			if(!working)
-				if(!(mat_id in mix) && mix.len < S.alloy_max_components && matsci_alloyable(M))
-					dat += furnace_link("Add to mix", "add=[mat_id]") + " "
-				dat += furnace_link("Eject 1", "eject=[mat_id];amount=1") + " " + furnace_link("Eject all", "eject=[mat_id];amount=all")
-			dat += "</td></tr>"
-		dat += "</table>"
+	// Stored materials, one row each
+	var/list/materials = list()
+	for(var/mat_id in stored)
+		var/datum/material/M = material_list[mat_id]
+		if(!M)
+			continue
+		materials.Add(list(list(
+			"id" = mat_id,
+			"name" = M.processed_name,
+			"icon" = matsci_sheet_icon_base64(M),
+			"amount" = stored[mat_id],
+			"alloy" = matsci_is_alloy(M),
+			"in_mix" = (mat_id in mix),
+			"can_add" = (!working && mix.len < S.alloy_max_components && matsci_alloyable(M)),
+		)))
+	data["materials"] = materials
 
-	dat += "<h3>Mix</h3>"
-	if(!mix.len)
-		dat += "Add two or three stored materials to the mix.<br>"
-	else
-		dat += "<table>"
-		for(var/mat_id in mix)
-			var/datum/material/M = material_list[mat_id]
-			dat += "<tr><td>[M ? M.processed_name : mat_id]</td><td>[mix[mat_id]] part\s</td><td>"
-			if(!working)
-				dat += furnace_link("-", "parts=[mat_id];change=-1") + " " + furnace_link("+", "parts=[mat_id];change=1") + " "
-				dat += furnace_link("Set", "parts=[mat_id];change=set") + " " + furnace_link("Remove", "remove=[mat_id]")
-			dat += "</td></tr>"
-		dat += "</table>"
-		if(!working)
-			dat += furnace_link("Clear mix", "clear=1") + "<br>"
+	// The mix: one slot per component the furnace can take, filled in the order they were added
+	var/list/slots = list()
+	for(var/mat_id in mix)
+		var/datum/material/M = material_list[mat_id]
+		slots.Add(list(list(
+			"filled" = TRUE,
+			"id" = mat_id,
+			"name" = M ? M.processed_name : mat_id,
+			"icon" = matsci_sheet_icon_base64(M),
+			"parts" = mix[mat_id],
+			"can_less" = (!working && mix[mat_id] > 1),
+			"can_more" = (!working && mix[mat_id] < S.alloy_max_parts),
+		)))
+	for(var/i in mix.len + 1 to S.alloy_max_components)
+		slots.Add(list(list("filled" = FALSE)))
+	data["slots"] = slots
+	data["slot_width"] = round(100 / max(1, slots.len), 0.01)
+	// The line joining the slots runs from the first slot's centre to the last filled one's, and always past the middle,
+	// where it turns down to the result
+	var/slot_centre = 50 / max(1, slots.len)
+	data["join_left"] = round(min(slot_centre, 50), 0.01)
+	data["join_right"] = round(100 - max(slot_centre * (2 * mix.len - 1), 50), 0.01)
 
+	// What comes out
+	var/list/result = list("state" = "empty")
+	if(mix.len)
+		var/color = matsci_alloy_color(mix)
+		result["color"] = color
+		result["icon"] = matsci_icon_base64('icons/obj/matsci/minerals.dmi', S.alloy_preview_sheet, color)
 		var/error = matsci_alloy_recipe_error(mix)
 		if(error)
-			dat += "<br><span class='bad'>[error]</span><br>"
+			result["state"] = "error"
+			result["error"] = error
 		else
 			var/list/reduced = matsci_reduce_ratio(mix)
 			var/list/ratio = list()
 			for(var/mat_id in reduced)
 				ratio += "[reduced[mat_id]]"
-			dat += "<br>Ratio [jointext(ratio, ":")]. Each batch uses the parts above and makes [matsci_total_parts(mix)] sheet\s.<br>"
+			result["ratio"] = jointext(ratio, ":")
+			result["sheets_per_batch"] = matsci_total_parts(mix)
 			var/datum/material/procgen/alloy/A = matsci_find_alloy(mix)
 			if(A)
-				dat += "Makes <b>[A.name]</b> (tier [A.tier])"
+				result["state"] = "known"
+				result["name"] = A.name
+				result["icon"] = matsci_sheet_icon_base64(A)
+				result["color"] = A.color
+				result["tier"] = A.tier
+				result["researched"] = A.researched
 				if(A.researched)
-					dat += ": [A.stat_summary()]. Traits: [english_list(A.trait_names(TRUE), "none")]. " + furnace_link("Print details", "print=1")
-				else
-					dat += ". Some of its components are unresearched, so its properties are unknown."
-				dat += "<br>"
+					result["stats"] = A.stat_summary()
+					result["traits"] = english_list(A.trait_names(TRUE), "none")
 			else
-				dat += "<b>A new alloy.</b> You'll name it when it's first made.<br>"
+				result["state"] = "new"
+				result["tier"] = matsci_alloy_tier(mix)
 			var/possible = max_batches()
-			batches = clamp(batches, 1, max(1, possible))
-			if(working)
-				dat += "<br><b>Alloying...</b> [batches_left] batch[batches_left == 1 ? "" : "es"] left. " + furnace_link("Stop", "stop=1")
-			else
-				dat += "<br>Batches: [batches] " + furnace_link("Set", "batches=1") + " (enough material for [possible])<br>"
-				dat += possible ? furnace_link("Start alloying", "start=1") : "<i>Not enough material for a batch.</i>"
+			if(!working)
+				batches = clamp(batches, 1, max(1, possible))
+			result["batches"] = batches
+			result["max_batches"] = possible
+			result["batch_time"] = batch_time(A) / 10
+			result["total_time"] = batch_time(A) * batches / 10
+	data["result"] = result
 
-	var/datum/browser/popup = new(user, "matsci_alloy_furnace", name, 500, 500)
-	popup.set_content(jointext(dat, ""))
-	popup.open()
-	onclose(user, "matsci_alloy_furnace")
+	ui = nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
+	if(!ui)
+		ui = new(user, src, ui_key, "matsci_alloy_furnace.tmpl", name, 540, 680)
+		ui.set_initial_data(data)
+		ui.open()
 
 /obj/machinery/matsci_alloy_furnace/Topic(href, href_list)
 	if(..())
@@ -202,12 +226,18 @@
 	var/datum/matsci_settings/S = matsci_settings()
 	if(href_list["stop"])
 		batches_left = 0
-	else if(working)
-		updateUsrDialog()
 		return 1
-	else if(href_list["eject"])
+	if(working)
+		return 1
+	if(href_list["eject"])
 		var/mat_id = href_list["eject"]
-		eject(mat_id, href_list["amount"] == "all" ? stored[mat_id] : 1)
+		if(!stored[mat_id])
+			return 1
+		var/datum/material/M = material_list[mat_id]
+		var/amount = input(usr, "Eject how many sheets of [M ? lowertext(M.processed_name) : mat_id]? (1-[stored[mat_id]])", name, stored[mat_id]) as null|num
+		if(isnull(amount) || working)
+			return 1
+		eject(mat_id, clamp(round(amount), 0, stored[mat_id])) // Whatever's left now, in case it changed while they typed
 		if(!stored[mat_id])
 			mix -= mat_id
 	else if(href_list["add"])
@@ -218,29 +248,39 @@
 		mix -= href_list["remove"]
 	else if(href_list["clear"])
 		mix = list()
+	else if(href_list["empty_storage"])
+		for(var/mat_id in stored.Copy())
+			eject(mat_id, stored[mat_id])
+		mix = list()
 	else if(href_list["parts"])
 		var/mat_id = href_list["parts"]
 		if(mat_id in mix)
 			var/new_parts = mix[mat_id]
 			if(href_list["change"] == "set")
 				var/datum/material/M = material_list[mat_id]
-				new_parts = input(usr, "Parts of [M ? lowertext(M.processed_name) : mat_id] per batch:", name, mix[mat_id]) as null|num
-				if(isnull(new_parts) || !(mat_id in mix))
+				new_parts = input(usr, "Parts of [M ? lowertext(M.processed_name) : mat_id] per batch (1-[S.alloy_max_parts]):", name, mix[mat_id]) as null|num
+				if(isnull(new_parts) || !(mat_id in mix) || working)
 					return 1
 			else
 				new_parts += text2num(href_list["change"])
 			mix[mat_id] = clamp(round(new_parts), 1, S.alloy_max_parts)
 	else if(href_list["batches"])
-		var/new_batches = input(usr, "How many batches? (Enough material for [max_batches()].)", name, batches) as null|num
-		if(!isnull(new_batches))
-			batches = clamp(round(new_batches), 1, max(1, max_batches()))
+		var/possible = max(1, max_batches())
+		switch(href_list["batches"])
+			if("set")
+				var/new_batches = input(usr, "How many batches? (Enough material for [max_batches()].)", name, batches) as null|num
+				if(!isnull(new_batches) && !working)
+					batches = clamp(round(new_batches), 1, possible)
+			if("max")
+				batches = possible
+			else
+				batches = clamp(batches + text2num(href_list["batches"]), 1, possible)
 	else if(href_list["print"])
 		var/datum/material/procgen/alloy/A = matsci_find_alloy(mix)
 		if(A && A.researched)
 			print_report(A)
 	else if(href_list["start"])
 		start_alloying(usr)
-	updateUsrDialog()
 	return 1
 
 /obj/machinery/matsci_alloy_furnace/proc/print_report(var/datum/material/procgen/alloy/A)
@@ -322,13 +362,13 @@
 				stored -= mat_id
 		A.spawn_sheets(get_turf(src), matsci_total_parts(mix))
 		batches_left--
-		updateUsrDialog()
+		nanomanager.update_uis(src)
 	working = FALSE
 	batches_left = 0
 	use_power = MACHINE_POWER_USE_IDLE
 	if(!gcDestroyed)
 		playsound(src, 'sound/machines/ding.ogg', 50, 1)
-		updateUsrDialog()
+		nanomanager.update_uis(src)
 
 /obj/machinery/matsci_alloy_furnace/crowbarDestroy(mob/user, obj/item/tool/crowbar/I)
 	if(working)

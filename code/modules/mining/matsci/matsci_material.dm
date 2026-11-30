@@ -164,3 +164,27 @@ var/matsci_material_counter = 0
 	renamed = data["renamed"]
 
 #undef MATSCI_ID_PREFIX
+
+// ---------------- Sprites for HTML UIs ----------------
+
+/// Base64 PNG of an icon state, tinted with a colour, for HTML and NanoUI windows. Cached by file, state and colour.
+var/list/matsci_icon_base64_cache = list()
+
+/proc/matsci_icon_base64(var/icon_file, var/state, var/color)
+	var/key = "[icon_file]|[state]|[color]"
+	if(!matsci_icon_base64_cache[key])
+		var/icon/I = icon(icon_file, state, SOUTH, 1)
+		if(color)
+			I.Blend(color, ICON_MULTIPLY)
+		matsci_icon_base64_cache[key] = icon2base64(I)
+	return matsci_icon_base64_cache[key]
+
+/// Base64 sheet sprite of any material: procgen ones from minerals.dmi, base ones from their sheet type. Null if none.
+/proc/matsci_sheet_icon_base64(var/datum/material/M)
+	if(istype(M, /datum/material/procgen))
+		var/datum/material/procgen/P = M
+		return matsci_icon_base64('icons/obj/matsci/minerals.dmi', P.sheet_state, P.color)
+	if(M && M.sheettype)
+		var/obj/item/stack/sheet/sheet_type = M.sheettype
+		return matsci_icon_base64(initial(sheet_type.icon), initial(sheet_type.icon_state))
+	return null

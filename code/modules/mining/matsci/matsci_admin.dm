@@ -8,17 +8,9 @@
 
 // ---------------- Sprites for the material table ----------------
 
-/// Base64 PNG of an icon state tinted with a colour, cached (the panel redraws often).
-var/list/matsci_admin_icon_cache = list()
-
+/// An icon state from minerals.dmi tinted with a colour, as an inline image (cached; the panel redraws often).
 /proc/matsci_admin_icon(var/state, var/color)
-	var/key = "[state]|[color]"
-	if(!matsci_admin_icon_cache[key])
-		var/icon/I = icon('icons/obj/matsci/minerals.dmi', state, SOUTH, 1)
-		if(color)
-			I.Blend(color, ICON_MULTIPLY)
-		matsci_admin_icon_cache[key] = icon2base64(I)
-	return "<img src='data:image/png;base64,[matsci_admin_icon_cache[key]]' title='[state]' style='width:32px;height:32px;-ms-interpolation-mode:nearest-neighbor;image-rendering:pixelated'>"
+	return "<img src='data:image/png;base64,[matsci_icon_base64('icons/obj/matsci/minerals.dmi', state, color)]' title='[state]' style='width:32px;height:32px;-ms-interpolation-mode:nearest-neighbor;image-rendering:pixelated'>"
 
 /// The material's rock overlay, ore and sheet, tinted.
 /proc/matsci_admin_sprites(var/datum/material/procgen/M)
