@@ -67,6 +67,7 @@
 /obj/item/weapon/shard/procgen
 	name = "strange shard"
 	desc = "A shard of an unusual glass."
+	icon = 'icons/obj/matsci/glass.dmi'
 	var/mat_id
 
 /obj/item/weapon/shard/procgen/New(var/loc, var/new_mat_id)
