@@ -5,6 +5,7 @@ Used In File(s): code\modules\mining\matsci\matsci_research.dm
 <style type="text/css">
 	.maSample { background: #1c1c1c; border: 1px solid #40628a; padding: 8px; overflow: hidden; }
 	.maSprite { float: left; width: 64px; height: 64px; margin-right: 10px; image-rendering: pixelated; -ms-interpolation-mode: nearest-neighbor; }
+	.maSpriteSmall { width: 32px; height: 32px; image-rendering: pixelated; -ms-interpolation-mode: nearest-neighbor; }
 	.maName { font-size: 14px; font-weight: bold; color: #e9c183; }
 	.maDetails { font-size: 11px; }
 	.maText { overflow: hidden; }
@@ -12,15 +13,28 @@ Used In File(s): code\modules\mining\matsci\matsci_research.dm
 	.maActions { margin-top: 8px; }
 	.maActions .displayBar { width: 100%; float: none; }
 	.maClear { clear: both; }
+	.maTable { width: 100%; border-collapse: collapse; }
+	.maTable td { padding: 2px 4px; vertical-align: top; border-bottom: 1px solid #333333; }
+	.maShare { width: 40px; text-align: right; color: #8BA5C4; }
+	.maIconCell { width: 36px; }
+	.maMatName { color: #e9c183; }
+	.maTrait { color: #e9c183; font-weight: bold; }
 </style>
 
-<h3>Sample</h3>
+<h3>{{:data.is_item ? 'Item' : 'Sample'}}</h3>
 <div class="maSample">
 	{{if data.has_sample}}
 		<img class="maSprite" src="data:image/png;base64,{{:data.icon}}">
 		<div class="maText">
-		<div class="maName">{{:data.material}}</div>
-		{{if data.researched}}
+		<div class="maName">{{:data.name}}</div>
+		{{if data.is_item}}
+			{{if data.all_known}}
+				<div class="good">All materials known</div>
+			{{else}}
+				<div class="average">Contains unknown materials</div>
+				<div class="maDetails">Analysis will research them for everyone, print their reports and a breakdown of this item.</div>
+			{{/if}}
+		{{else data.researched}}
 			<div class="good">Researched</div>
 			<div class="maDetails">{{:data.stats}}</div>
 			<div class="maDetails">Resembles {{:data.resembles}}. Traits: {{:data.traits}}.</div>
@@ -30,9 +44,53 @@ Used In File(s): code\modules\mining\matsci\matsci_research.dm
 		{{/if}}
 		</div>
 	{{else}}
-		<div class="maEmpty">No sample loaded.<br>Insert one sheet or ore of an unfamiliar material.</div>
+		<div class="maEmpty">Nothing loaded.<br>Insert one sheet or ore of an unfamiliar material,<br>or something made with procgen materials.</div>
 	{{/if}}
 </div>
+
+{{if data.has_sample && data.is_item}}
+	<h3>Composition</h3>
+	<table class="maTable">
+	{{for data.composition}}
+		<tr>
+			<td class="maShare">{{:value.share}}%</td>
+			<td class="maIconCell">{{if value.icon}}<img class="maSpriteSmall" src="data:image/png;base64,{{:value.icon}}">{{/if}}</td>
+			<td>
+				{{if value.procgen && !value.researched}}
+					<span class="average">Unknown material</span>
+				{{else}}
+					<span class="maMatName">{{:value.name}}</span>{{if value.procgen}}&nbsp;<span class="maDetails">(tier {{:value.tier}})</span>
+						<div class="maDetails">{{:value.stats}}</div>
+						<div class="maDetails">Traits: {{:value.traits}}</div>
+					{{/if}}
+				{{/if}}
+			</td>
+		</tr>
+	{{/for}}
+	</table>
+
+	{{if data.all_known}}
+		<h3>Active traits</h3>
+		{{if data.active_traits.length}}
+			<table class="maTable">
+			{{for data.active_traits}}
+				<tr><td><span class="maTrait">{{:value.name}}</span> <span class="maDetails">(strength {{:value.strength}})</span><div class="maDetails">{{:value.desc}}</div></td></tr>
+			{{/for}}
+			</table>
+		{{else}}
+			<div class="maDetails">None. Its materials' traits only affect their stats.</div>
+		{{/if}}
+
+		{{if data.stat_changes.length}}
+			<h3>Changed by its materials</h3>
+			<table class="maTable">
+			{{for data.stat_changes}}
+				<tr><td>{{:value.label}}</td><td style="text-align: right;">{{:value.old}} &rarr; <span class="{{:value.new == value.old ? '' : 'maTrait'}}">{{:value.new}}</span></td></tr>
+			{{/for}}
+			</table>
+		{{/if}}
+	{{/if}}
+{{/if}}
 
 <div class="maActions">
 	{{if data.scanning}}
@@ -43,7 +101,7 @@ Used In File(s): code\modules\mining\matsci\matsci_research.dm
 		{{:helper.link('Eject', 'eject', {'eject' : 1})}}
 		<div class="maClear"></div>
 		<div class="maDetails">
-			Takes about {{:data.scan_time}} seconds. The sample is returned afterwards.{{if data.researched}} Analysing it again prints another copy of its report.{{/if}}
+			Takes about {{:data.scan_time}} seconds. {{:data.is_item ? 'The item' : 'The sample'}} is returned afterwards.{{if data.is_item}} Prints a breakdown of the item, and reports on any materials it researches.{{else data.researched}} Analysing it again prints another copy of its report.{{/if}}
 		</div>
 	{{/if}}
 </div>
