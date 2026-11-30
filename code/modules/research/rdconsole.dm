@@ -313,6 +313,7 @@ won't update every console in existence) but it's more of a hassle to do. Also, 
 						updated_research()
 				if(linked_destroy.loaded_item.reliability < 100 && linked_destroy.loaded_item.crit_fail)
 					files.UpdateDesign(linked_destroy.loaded_item.type)
+				linked_destroy.loaded_item.on_destructive_analysis(linked_destroy, user)
 
 				if(istype(linked_destroy.loaded_item, /obj/item/stack))
 					var/obj/item/stack/sheet/S = linked_destroy.loaded_item

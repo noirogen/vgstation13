@@ -1,5 +1,6 @@
-// Researching procgen materials. The material analyser consumes one sheet or ore, flags its material as researched for
-// everyone and prints a report; the report's origin_tech is the R&D reward, collected with the destructive analyzer.
+// Researching procgen materials, two ways. The material analyser studies one sheet or ore and gives it back; the
+// destructive analyzer is quicker but uses it up. Either flags the material as researched for everyone and prints a
+// report; the report's origin_tech is the R&D reward, collected with the destructive analyzer.
 // The mining scanner gives field readings: vague hints for unresearched materials, full details for researched ones.
 
 /// The report text for a material: stats, primary properties and traits.
@@ -37,6 +38,26 @@
 		parts += "[tech]=[levels[tech]]"
 	return jointext(parts, ";")
 
+/// Researches a material for everyone and prints its report at print_at. Returns the report.
+/proc/matsci_research_material(var/datum/material/procgen/M, var/atom/print_at)
+	M.researched = TRUE
+	matsci_update_alloy_research()
+	var/obj/item/weapon/paper/matsci_report/report = new(get_turf(print_at), M)
+	playsound(print_at, 'sound/machines/twobeep.ogg', 50, 1)
+	print_at.visible_message("<span class='notice'>\The [print_at] prints a report on [lowertext(M.name)].</span>")
+	return report
+
+/// Breaking down a sample of an unresearched material in the destructive analyzer researches it.
+/obj/item/stack/ore/procgen/on_destructive_analysis(var/obj/machinery/r_n_d/destructive_analyzer/DA, var/mob/user)
+	var/datum/material/procgen/M = matsci_get_material(mat_id)
+	if(M && !M.researched)
+		matsci_research_material(M, DA)
+
+/obj/item/stack/sheet/mineral/procgen/on_destructive_analysis(var/obj/machinery/r_n_d/destructive_analyzer/DA, var/mob/user)
+	var/datum/material/procgen/M = matsci_get_material(mat_id)
+	if(M && !M.researched)
+		matsci_research_material(M, DA)
+
 /// Field reading for the mining scanner: full details if researched, otherwise hints.
 /datum/material/procgen/proc/field_reading()
 	if(researched)
@@ -68,7 +89,7 @@
 			hints += T.hint
 	if(!hints.len)
 		hints += "Nothing about it stands out."
-	return "<span class='notice'>Unknown material. [jointext(hints, " ")] A material analyser could tell you more.</span>"
+	return "<span class='notice'>Unknown material. [jointext(hints, " ")] A material analyser or destructive analyzer could tell you more.</span>"
 
 /// Called on whatever a mining scanner is used on. Returns TRUE if it gave a reading.
 /atom/proc/on_mining_scan(var/mob/user)
@@ -109,7 +130,7 @@
 
 /obj/machinery/matsci_analyser
 	name = "material analyser"
-	desc = "Breaks down a sample of an unfamiliar material to work out its properties, then prints a report."
+	desc = "Studies a sample of an unfamiliar material to work out its properties, prints a report and gives the sample back."
 	icon = 'icons/obj/machines/research.dmi'
 	icon_state = "protolathe"
 	density = TRUE
@@ -206,7 +227,7 @@
 			dat += "<b>Analysing...</b>"
 		else
 			dat += "<a href='?src=\ref[src];scan=1'>Analyse sample</a> <a href='?src=\ref[src];eject=1'>Eject sample</a><br>"
-			dat += "<i>Analysis destroys the sample.</i>"
+			dat += "<i>The sample is returned after analysis.</i>"
 	var/datum/browser/popup = new(user, "matsci_analyser", name, 400, 250)
 	popup.set_content(dat)
 	popup.open()
@@ -229,7 +250,7 @@
 		return
 	scanning = TRUE
 	use_power = MACHINE_POWER_USE_ACTIVE
-	visible_message("<span class='notice'>\The [src] begins breaking down the sample of [loaded.name].</span>")
+	visible_message("<span class='notice'>\The [src] begins analysing the sample of [loaded.name].</span>")
 	spawn(scan_time())
 		finish_scan()
 
@@ -243,12 +264,9 @@
 		visible_message("<span class='warning'>\The [src] buzzes: the analysis was interrupted.</span>")
 		updateUsrDialog()
 		return
-	QDEL_NULL(loaded)
-	M.researched = TRUE
-	matsci_update_alloy_research()
-	new /obj/item/weapon/paper/matsci_report(get_turf(src), M)
-	playsound(src, 'sound/machines/twobeep.ogg', 50, 1)
-	visible_message("<span class='notice'>\The [src] prints a report on [lowertext(M.name)].</span>")
+	loaded.forceMove(get_turf(src)) // The sample comes back
+	loaded = null
+	matsci_research_material(M, src)
 	updateUsrDialog()
 
 /obj/machinery/matsci_analyser/crowbarDestroy(mob/user, obj/item/tool/crowbar/I)

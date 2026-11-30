@@ -544,7 +544,8 @@
 	if(!M.researched)
 		fail("Analysing a sample didn't research its material")
 	if(A.loaded)
-		fail("The analysed sample wasn't used up")
+		fail("The analysed sample is still in the analyser")
+	assert_eq(matsci_test_count(T, /obj/item/stack/sheet/mineral/procgen, M.id), 3) // The sample came back
 	var/obj/item/weapon/paper/matsci_report/report = locate() in T
 	if(!report)
 		fail("The material analyser printed no report")
@@ -559,8 +560,31 @@
 	var/datum/matsci_trait/toxic_trait = matsci_get_trait("toxic")
 	if(!findtext(toxic.field_reading(), toxic_trait.hint))
 		fail("Field readings don't hint at traits")
-	qdel(sheets)
+	for(var/obj/item/stack/sheet/mineral/procgen/leftover in T)
+		qdel(leftover)
 	qdel(A)
+
+	// The destructive analyzer researches unresearched materials and prints a report; known ones get nothing extra
+	var/datum/material/procgen/unknown = matsci_generate_material(2, list(MAT_IRON), list())
+	var/obj/machinery/r_n_d/destructive_analyzer/DA = new(T)
+	var/obj/item/stack/ore/procgen/ore = new(DA, 2, unknown.id)
+	ore.on_destructive_analysis(DA, null)
+	if(!unknown.researched)
+		fail("Destroying a sample in the destructive analyzer didn't research its material")
+	var/reports = 0
+	for(var/obj/item/weapon/paper/matsci_report/R in T)
+		reports++
+		if(!findtext(R.name, lowertext(unknown.name)))
+			fail("The destructive analyzer printed a report on the wrong material: [R.name]")
+	assert_eq(reports, 1)
+	ore.on_destructive_analysis(DA, null)
+	reports = 0
+	for(var/obj/item/weapon/paper/matsci_report/R in T)
+		reports++
+		qdel(R)
+	assert_eq(reports, 1)
+	qdel(ore)
+	qdel(DA)
 
 /datum/unit_test/matsci/coins/start()
 	var/turf/T = run_loc_bottom_left

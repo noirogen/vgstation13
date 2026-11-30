@@ -46,6 +46,10 @@ Note: Must be placed within 3 tiles of the R&D Console
 		temp_list[O] = text2num(temp_list[O])
 	return temp_list
 
+/// Called on an item the destructive analyzer is about to break down (one of a stack), after its tech is added.
+/obj/item/proc/on_destructive_analysis(var/obj/machinery/r_n_d/destructive_analyzer/DA, var/mob/user)
+	return
+
 /obj/machinery/r_n_d/destructive_analyzer/togglePanelOpen(var/obj/toggleitem, mob/user)
 	if(loaded_item)
 		to_chat(user, "<span class='rose'>You can't open the maintenance panel while an item is loaded!</span>")
