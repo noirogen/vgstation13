@@ -35,7 +35,7 @@ Used In File(s): code\modules\mining\matsci\matsci_alloy_furnace.dm
 	.afParts { display: inline-block; }
 	.afParts .link, .afParts .disabled { float: none; display: inline-block; vertical-align: top; }
 	.afStem { width: 2px; height: 14px; margin: 0 auto; background: #e08a2c; }
-	.afStemEmpty { background: #444444; }
+	.afStemGap { height: 14px; }
 	.afJoin { position: relative; height: 2px; }
 	.afJoinLine { position: absolute; top: 0; height: 2px; background: #e08a2c; }
 	.afResult { width: 72%; margin: 0 auto; background: #1c1c1c; border: 2px solid #e08a2c; padding: 8px; text-align: center; }
@@ -135,12 +135,12 @@ Used In File(s): code\modules\mining\matsci\matsci_alloy_furnace.dm
 	</tr>
 	<tr>
 	{{for data.slots}}
-		<td><div class="afStem {{:value.filled ? '' : 'afStemEmpty'}}"></div></td>
+		<td><div class="{{:value.filled ? 'afStem' : 'afStemGap'}}"></div></td>
 	{{/for}}
 	</tr>
 </table>
 <div class="afJoin">{{if data.result.state != 'empty'}}<div class="afJoinLine" style="left: {{:data.join_left}}%; right: {{:data.join_right}}%;"></div>{{/if}}</div>
-<div class="afStem {{:data.result.state == 'empty' ? 'afStemEmpty' : ''}}"></div>
+<div class="{{:data.result.state == 'empty' ? 'afStemGap' : 'afStem'}}"></div>
 
 <div class="afResult">
 	{{if data.result.state == 'empty'}}
