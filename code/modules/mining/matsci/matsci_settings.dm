@@ -123,15 +123,22 @@ var/datum/matsci_settings/matsci_settings_datum
 	/// A primary property carries over if the components that have it make up at least this share of the alloy.
 	/// Base materials count as their own primary.
 	var/alloy_primary_share = 0.3
-	/// A trait carries over, at its strongest component's strength, if the components that have it make up at least a
-	/// share rolled between these (once per trait, when the alloy is first made).
+	/// Each procgen material rolls, for each of its traits, the share of an alloy it has to make up for that trait to carry
+	/// over (its threshold), between these. In an alloy, a trait carries over, at its strongest component's strength, if
+	/// the components that have it make up at least their thresholds averaged by share.
 	var/alloy_trait_share_min = 0.2
 	var/alloy_trait_share_max = 0.6
-	/// Base materials count as having these traits (trait -> strength) when alloyed.
+	/// Base materials count as having these traits (trait -> strength) when alloyed...
 	var/list/base_material_traits = list(
 		MAT_URANIUM = list("radioactive" = 1),
 		MAT_PLASMA = list("toxic" = 1),
 		MAT_PHAZON = list("phasic" = 1),
+	)
+	/// ...with these thresholds (trait -> share). Any trait missing from here uses the middle of the range above.
+	var/list/base_material_trait_thresholds = list(
+		MAT_URANIUM = list("radioactive" = 0.4),
+		MAT_PLASMA = list("toxic" = 0.4),
+		MAT_PHAZON = list("phasic" = 0.4),
 	)
 	/// Player-chosen alloy names: length limits.
 	var/alloy_name_min_length = 3

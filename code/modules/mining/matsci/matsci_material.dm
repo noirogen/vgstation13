@@ -46,6 +46,8 @@ var/matsci_material_counter = 0
 	var/list/primaries = list()
 	/// Trait ID -> rolled strength.
 	var/list/traits = list()
+	/// Trait ID -> the share of an alloy this material has to make up for the trait to carry over, rolled with the trait.
+	var/list/trait_thresholds = list()
 	/// How much weight this material's stats get in an alloy (see matsci_alloys.dm).
 	var/alloyability = 1
 	/// Stats and traits are hidden from players until researched.
@@ -120,6 +122,7 @@ var/matsci_material_counter = 0
 		"tier" = tier,
 		"primaries" = primaries.Copy(),
 		"traits" = traits.Copy(),
+		"trait_thresholds" = trait_thresholds.Copy(),
 		"brunt_damage_mod" = brunt_damage_mod,
 		"sharpness_mod" = sharpness_mod,
 		"quality_mod" = quality_mod,
@@ -147,6 +150,8 @@ var/matsci_material_counter = 0
 	primaries = prim ? prim.Copy() : list()
 	var/list/tr = data["traits"]
 	traits = tr ? tr.Copy() : list()
+	var/list/thresholds = data["trait_thresholds"]
+	trait_thresholds = thresholds ? thresholds.Copy() : list()
 	brunt_damage_mod = data["brunt_damage_mod"]
 	sharpness_mod = data["sharpness_mod"]
 	quality_mod = data["quality_mod"]

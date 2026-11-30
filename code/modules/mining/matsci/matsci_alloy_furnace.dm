@@ -26,6 +26,8 @@
 	var/capacity = 100
 	/// Divides alloying time, from the micro lasers.
 	var/speed = 1
+	/// ckeys of users who've ticked "Show details" for the stored materials.
+	var/list/details_shown = list()
 
 /obj/machinery/matsci_alloy_furnace/New()
 	. = ..()
@@ -133,6 +135,8 @@
 	data["batches_left"] = batches_left
 	data["stored_total"] = stored_total()
 	data["capacity"] = capacity
+	var/show_details = user && (user.ckey in details_shown)
+	data["show_details"] = show_details
 
 	// Stored materials, one row each
 	var/list/materials = list()
@@ -148,6 +152,7 @@
 			"alloy" = matsci_is_alloy(M),
 			"in_mix" = (mat_id in mix),
 			"can_add" = (!working && mix.len < S.alloy_max_components && matsci_alloyable(M)),
+			"details" = show_details ? matsci_material_details(M) : null,
 		)))
 	data["materials"] = materials
 
@@ -163,6 +168,7 @@
 			"parts" = mix[mat_id],
 			"can_less" = (!working && mix[mat_id] > 1),
 			"can_more" = (!working && mix[mat_id] < S.alloy_max_parts),
+			"details" = matsci_material_details(M),
 		)))
 	for(var/i in mix.len + 1 to S.alloy_max_components)
 		slots.Add(list(list("filled" = FALSE)))
@@ -197,14 +203,11 @@
 				result["name"] = A.name
 				result["icon"] = matsci_sheet_icon_base64(A)
 				result["color"] = A.color
-				result["tier"] = A.tier
 				result["researched"] = A.researched
-				if(A.researched)
-					result["stats"] = A.stat_summary()
-					result["traits"] = english_list(A.trait_names(TRUE), "none")
+				result["details"] = matsci_material_details(A)
 			else
 				result["state"] = "new"
-				result["tier"] = matsci_alloy_tier(mix)
+				result["details"] = matsci_alloy_preview_details(mix)
 			var/possible = max_batches()
 			if(!working)
 				batches = clamp(batches, 1, max(1, possible))
@@ -216,7 +219,7 @@
 
 	ui = nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
 	if(!ui)
-		ui = new(user, src, ui_key, "matsci_alloy_furnace.tmpl", name, 540, 680)
+		ui = new(user, src, ui_key, "matsci_alloy_furnace.tmpl", name, 540, 760)
 		ui.set_initial_data(data)
 		ui.open()
 
@@ -226,6 +229,12 @@
 	var/datum/matsci_settings/S = matsci_settings()
 	if(href_list["stop"])
 		batches_left = 0
+		return 1
+	if(href_list["details"])
+		if(usr.ckey in details_shown)
+			details_shown -= usr.ckey
+		else
+			details_shown += usr.ckey
 		return 1
 	if(working)
 		return 1

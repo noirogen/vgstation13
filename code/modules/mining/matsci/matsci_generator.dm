@@ -76,6 +76,7 @@ var/list/matsci_used_names
 	for(var/trait_id in M.traits)
 		var/datum/matsci_trait/T = matsci_get_trait(trait_id)
 		T.apply_stats(M, M.traits[trait_id])
+	matsci_roll_trait_thresholds(M)
 
 	M.brunt_damage_mod = round(M.brunt_damage_mod, 0.01)
 	M.sharpness_mod = round(M.sharpness_mod, 0.01)
@@ -91,6 +92,13 @@ var/list/matsci_used_names
 
 	matsci_register_material(M)
 	return M
+
+/// Rolls, for each of M's traits, the share of an alloy M has to make up for that trait to carry over.
+/proc/matsci_roll_trait_thresholds(var/datum/material/procgen/M)
+	var/datum/matsci_settings/S = matsci_settings()
+	M.trait_thresholds = list()
+	for(var/trait_id in M.traits)
+		M.trait_thresholds[trait_id] = round(matsci_rand_between(S.alloy_trait_share_min, S.alloy_trait_share_max), 0.01)
 
 /// Rolls the four stat multipliers and melting point. Higher tiers raise the floor; at least one stat is at or above the tier average.
 /proc/matsci_roll_stats(var/datum/material/procgen/M)
