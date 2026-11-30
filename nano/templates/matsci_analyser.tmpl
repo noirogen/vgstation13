@@ -1,0 +1,49 @@
+<!--
+Title: Material Analyser UI
+Used In File(s): code\modules\mining\matsci\matsci_research.dm
+-->
+<style type="text/css">
+	.maSample { background: #1c1c1c; border: 1px solid #40628a; padding: 8px; overflow: hidden; }
+	.maSprite { float: left; width: 64px; height: 64px; margin-right: 10px; image-rendering: pixelated; -ms-interpolation-mode: nearest-neighbor; }
+	.maName { font-size: 14px; font-weight: bold; color: #e9c183; }
+	.maDetails { font-size: 11px; }
+	.maText { overflow: hidden; }
+	.maEmpty { padding: 20px 0; text-align: center; color: #777777; }
+	.maActions { margin-top: 8px; }
+	.maActions .displayBar { width: 100%; float: none; }
+	.maClear { clear: both; }
+</style>
+
+<h3>Sample</h3>
+<div class="maSample">
+	{{if data.has_sample}}
+		<img class="maSprite" src="data:image/png;base64,{{:data.icon}}">
+		<div class="maText">
+		<div class="maName">{{:data.material}}</div>
+		{{if data.researched}}
+			<div class="good">Researched</div>
+			<div class="maDetails">{{:data.stats}}</div>
+			<div class="maDetails">Resembles {{:data.resembles}}. Traits: {{:data.traits}}.</div>
+		{{else}}
+			<div class="average">Unknown material</div>
+			<div class="maDetails">Analysis will reveal its properties for everyone and print a report.</div>
+		{{/if}}
+		</div>
+	{{else}}
+		<div class="maEmpty">No sample loaded.<br>Insert one sheet or ore of an unfamiliar material.</div>
+	{{/if}}
+</div>
+
+<div class="maActions">
+	{{if data.scanning}}
+		<div class="average">Analysing... {{:data.time_left}}s left</div>
+		{{:helper.displayBar(data.progress, 0, 100, 'average', data.progress + '%')}}
+	{{else data.has_sample}}
+		{{:helper.link('Analyse', 'search', {'scan' : 1})}}
+		{{:helper.link('Eject', 'eject', {'eject' : 1})}}
+		<div class="maClear"></div>
+		<div class="maDetails">
+			Takes about {{:data.scan_time}} seconds. The sample is returned afterwards.{{if data.researched}} Analysing it again prints another copy of its report.{{/if}}
+		</div>
+	{{/if}}
+</div>

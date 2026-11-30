@@ -142,6 +142,8 @@
 	var/obj/item/stack/loaded // One sheet or ore of a procgen material
 	var/scanning = FALSE
 	var/scan_speed = 1 // Divides scan time; set from the scanning modules
+	var/scan_started = 0 // world.time the current analysis started
+	var/scan_duration = 0 // How long the current analysis takes
 
 /obj/machinery/matsci_analyser/New()
 	. = ..()
@@ -200,7 +202,7 @@
 		else
 			return
 		to_chat(user, "<span class='notice'>You load a sample of \the [loaded] into \the [src].</span>")
-		updateUsrDialog()
+		nanomanager.update_uis(src)
 		return
 	if(istype(I, /obj/item/stack/sheet) || istype(I, /obj/item/stack/ore))
 		to_chat(user, "<span class='warning'>\The [src] only analyses unfamiliar materials.</span>")
@@ -210,28 +212,39 @@
 /obj/machinery/matsci_analyser/attack_hand(mob/user)
 	if(..())
 		return
-	interact(user)
+	ui_interact(user)
 
 /obj/machinery/matsci_analyser/interact(mob/user)
+	ui_interact(user)
+
+/obj/machinery/matsci_analyser/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = NANOUI_FOCUS)
 	if(stat & (NOPOWER|BROKEN|FORCEDISABLE))
 		return
-	user.set_machine(src)
-	var/dat = "<h2>Material Analyser</h2>"
+	var/list/data = list()
 	var/datum/material/procgen/M = sample_material()
-	if(!loaded || !M)
-		dat += "No sample loaded. Insert one sheet or ore of an unfamiliar material."
-	else
-		dat += "Sample: [loaded.name][M.researched ? " (already researched)" : ""]<br>"
-		dat += "Estimated analysis time: [scan_time() / 10] seconds<br><br>"
-		if(scanning)
-			dat += "<b>Analysing...</b>"
-		else
-			dat += "<a href='?src=\ref[src];scan=1'>Analyse sample</a> <a href='?src=\ref[src];eject=1'>Eject sample</a><br>"
-			dat += "<i>The sample is returned after analysis.</i>"
-	var/datum/browser/popup = new(user, "matsci_analyser", name, 400, 250)
-	popup.set_content(dat)
-	popup.open()
-	onclose(user, "matsci_analyser")
+	data["has_sample"] = !!(loaded && M)
+	data["scanning"] = scanning
+	if(loaded && M)
+		data["name"] = loaded.name
+		data["icon"] = matsci_icon_base64(loaded.icon, loaded.icon_state, loaded.color)
+		data["material"] = M.name
+		data["researched"] = M.researched
+		data["tier"] = M.tier
+		data["scan_time"] = scan_time() / 10
+		if(M.researched)
+			data["stats"] = M.stat_summary()
+			data["resembles"] = english_list(M.primary_names(), "nothing")
+			data["traits"] = english_list(M.trait_names(TRUE), "none")
+	if(scanning)
+		data["progress"] = scan_duration ? clamp(round((world.time - scan_started) / scan_duration * 100), 0, 100) : 0
+		data["time_left"] = max(0, round((scan_started + scan_duration - world.time) / 10))
+
+	ui = nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
+	if(!ui)
+		ui = new(user, src, ui_key, "matsci_analyser.tmpl", name, 420, 360)
+		ui.set_initial_data(data)
+		ui.open()
+	ui.set_auto_update(scanning) // Only the progress bar needs ticking
 
 /obj/machinery/matsci_analyser/Topic(href, href_list)
 	if(..())
@@ -241,7 +254,6 @@
 		loaded = null
 	else if(href_list["scan"] && loaded && !scanning)
 		start_scan(usr)
-	updateUsrDialog()
 	return 1
 
 /obj/machinery/matsci_analyser/proc/start_scan(var/mob/user)
@@ -249,9 +261,11 @@
 	if(!M)
 		return
 	scanning = TRUE
+	scan_started = world.time
+	scan_duration = scan_time()
 	use_power = MACHINE_POWER_USE_ACTIVE
 	visible_message("<span class='notice'>\The [src] begins analysing the sample of [loaded.name].</span>")
-	spawn(scan_time())
+	spawn(scan_duration)
 		finish_scan()
 
 /obj/machinery/matsci_analyser/proc/finish_scan()
@@ -262,12 +276,12 @@
 	var/datum/material/procgen/M = sample_material()
 	if(!M || (stat & (NOPOWER|BROKEN|FORCEDISABLE)))
 		visible_message("<span class='warning'>\The [src] buzzes: the analysis was interrupted.</span>")
-		updateUsrDialog()
+		nanomanager.update_uis(src)
 		return
 	loaded.forceMove(get_turf(src)) // The sample comes back
 	loaded = null
 	matsci_research_material(M, src)
-	updateUsrDialog()
+	nanomanager.update_uis(src)
 
 /obj/machinery/matsci_analyser/crowbarDestroy(mob/user, obj/item/tool/crowbar/I)
 	if(scanning)
