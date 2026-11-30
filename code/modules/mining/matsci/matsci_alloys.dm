@@ -7,8 +7,8 @@
  *
  * - Stats and melting point: an average of the components' weighted by share x alloyability.
  * - Alloyability: the components' average, weighted by share.
- * - Primary properties: those whose components make up at least alloy_primary_share. A base material counts as its own
- *   primary.
+ * - Primary properties: those whose components make up at least alloy_primary_share (or, if none does, the biggest),
+ *   so every alloy resembles something. A base material counts as its own primary.
  * - Traits: each procgen material rolls a threshold for each of its traits when it's generated (trait_thresholds): the
  *   share of an alloy it must make up for the trait to carry over. A trait carries over if the components with it make
  *   up at least their thresholds averaged by share, at the strongest component's strength; the alloy keeps that averaged
@@ -341,9 +341,14 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 		stats[stat] = stat == "melt_temperature" ? round(value) : round(value, 0.01)
 	stats["alloyability"] = round(alloyability, 0.01)
 	var/list/primaries = list()
+	var/top_primary
 	for(var/primary in primary_shares)
 		if(primary_shares[primary] >= S.alloy_primary_share)
 			primaries += primary
+		if(!top_primary || primary_shares[primary] > primary_shares[top_primary])
+			top_primary = primary
+	if(!primaries.len && top_primary) // Every alloy resembles something: the components' biggest primary if none is big enough
+		primaries += top_primary
 	var/list/trait_thresholds = list()
 	var/list/traits = list()
 	for(var/trait_id in trait_shares)

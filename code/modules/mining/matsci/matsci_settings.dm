@@ -86,8 +86,9 @@ var/datum/matsci_settings/matsci_settings_datum
 		MAT_DIAMOND = 3,
 		MAT_PHAZON = 4,
 	)
-	/// Weights for having 0, 1 or 2 primary properties (list[1] = none).
-	var/list/primary_count_weights = list(20, 75, 5)
+	/// Weights for having 1 or 2 primary properties. Every rolled material resembles at least one base material; only
+	/// admins can make one that resembles nothing.
+	var/list/primary_count_weights = list(95, 5)
 	/// Allow two-primary hybrids.
 	var/allow_hybrids = TRUE
 	/// Weight multiplier by tier distance (list[1] = same tier, list[4] = three tiers apart).

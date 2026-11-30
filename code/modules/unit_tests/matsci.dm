@@ -27,6 +27,12 @@
 			if(M.melt_temperature < S.melt_min_by_tier[tier] || M.melt_temperature > S.melt_max_by_tier[tier])
 				fail("[M.name] (T[tier]) melts at [M.melt_temperature], outside its tier band")
 
+	// Every rolled material resembles one base material, sometimes two
+	for(var/i in 1 to 30)
+		var/datum/material/procgen/R = matsci_generate_material(rand(1, 4))
+		if(R.primaries.len < 1 || R.primaries.len > 2)
+			fail("[R.name] resembles [R.primaries.len] base materials")
+
 	var/list/seen = list()
 	for(var/datum/material/procgen/M in matsci_materials)
 		var/key = lowertext(M.name)
@@ -929,6 +935,12 @@
 	if(thin.traits["luminous"])
 		fail("A 10% luminous share made a luminous alloy")
 	assert_eq(thin.tier, 3)
+
+	// Every alloy resembles something: with no primary over alloy_primary_share, the biggest one
+	var/datum/material/procgen/plain = matsci_generate_material(1, list(), list())
+	var/datum/material/procgen/alloy/faint = matsci_make_alloy(matsci_test_recipe(plain.id, 9, MAT_GOLD, 1))
+	if(!faint || !(MAT_GOLD in faint.primaries))
+		fail("An alloy whose only primary is a 10% share of gold doesn't resemble gold")
 
 	// Base materials bring their traits
 	var/datum/material/procgen/alloy/hot = matsci_make_alloy(matsci_test_recipe(MAT_URANIUM, 3, P1.id, 1))

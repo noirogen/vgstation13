@@ -122,11 +122,9 @@ var/list/matsci_used_names
 /proc/matsci_roll_primaries(var/tier, var/list/bias)
 	var/datum/matsci_settings/S = matsci_settings()
 	var/list/result = list()
-	var/count = matsci_pick_index_weighted(S.primary_count_weights) - 1
+	var/count = max(1, matsci_pick_index_weighted(S.primary_count_weights))
 	if(count >= 2 && !S.allow_hybrids)
 		count = 1
-	if(count <= 0)
-		return result
 
 	var/list/candidates = list()
 	for(var/mat_id in S.base_material_tiers)
