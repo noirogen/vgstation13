@@ -1,22 +1,10 @@
 /*
  * MATERIAL SCIENCE: ADMIN TOOLS
  *
- * The Matsci Panel (Admin tab) has everything in one place: the round's materials with their sprites, and buttons to
- * inspect, spawn, generate, reroll and toggle research and re-alloying. The same actions are also Debug verbs.
+ * The Matsci Panel (Admin tab, R_DEBUG) has everything in one place: the round's materials with their sprites, and
+ * buttons to inspect (VV), spawn, generate, reroll and toggle research and re-alloying.
  * Tuning values are on the global matsci_settings_datum (the panel links to it).
  */
-
-/proc/matsci_choose_material(var/mob/user, var/prompt = "Choose a material")
-	if(!matsci_materials.len)
-		to_chat(user, "<span class='warning'>No procgen materials have been generated yet.</span>")
-		return null
-	var/list/choices = list()
-	for(var/datum/material/procgen/M in matsci_materials)
-		choices["[M.name] (T[M.tier], [M.id])"] = M
-	var/choice = input(user, prompt, "Material science") as null|anything in choices
-	if(!choice)
-		return null
-	return choices[choice]
 
 // ---------------- Sprites for the material table ----------------
 
@@ -38,7 +26,7 @@ var/list/matsci_admin_icon_cache = list()
 
 /// The table of the round's materials. With panel, adds a column of action links.
 /proc/matsci_materials_table(var/datum/matsci_panel/panel)
-	var/list/dat = list("<table border='1' cellpadding='3' style='border-collapse:collapse'><tr><th>Overlay, ore, sheet</th><th>Name</th><th>ID</th><th>Tier</th><th>Resembles</th><th>Traits</th><th>Blunt</th><th>Sharp</th><th>Quality</th><th>Armor</th><th>Alloy.</th><th>Melt (K)</th><th>Value</th><th>Found on</th><th>Researched</th>[panel ? "<th>Actions</th>" : ""]</tr>")
+	var/list/dat = list("<table border='1' cellpadding='3' style='border-collapse:collapse'><tr><th>Overlay, ore, sheet</th><th>Name</th><th>ID</th><th>Tier</th><th>Resembles</th><th>Traits</th><th>Blunt</th><th>Sharp</th><th>Quality</th><th>Armor</th><th>Alloy.</th><th>Melt (K)</th><th>Value</th><th>Found on</th><th>Researched</th><th>Actions</th></tr>")
 	for(var/datum/material/procgen/M in matsci_materials)
 		dat += "<tr>"
 		dat += "<td style='background-color:#3a3a3a;white-space:nowrap'>[matsci_admin_sprites(M)]</td>"
@@ -50,13 +38,12 @@ var/list/matsci_admin_icon_cache = list()
 		var/datum/material/procgen/alloy/A = M
 		dat += "<td>[matsci_is_alloy(M) ? "Alloy of [A.recipe_text()]" : english_list(M.found_on, "nowhere")]</td>"
 		dat += "<td>[M.researched ? "Yes" : "No"]</td>"
-		if(panel)
-			dat += "<td style='white-space:nowrap'>[panel.panel_link("Spawn", "spawn=\ref[M]")] [panel.panel_link("Toggle research", "research=\ref[M]")] <a href='?_src_=vars;Vars=\ref[M]'>VV</a></td>"
+		dat += "<td style='white-space:nowrap'>[panel.panel_link("Spawn", "spawn=\ref[M]")] [panel.panel_link("Toggle research", "research=\ref[M]")] <a href='?_src_=vars;Vars=\ref[M]'>VV</a></td>"
 		dat += "</tr>"
 	dat += "</table>"
 	return jointext(dat, "")
 
-// ---------------- Actions (shared by the panel and the verbs) ----------------
+// ---------------- Panel actions ----------------
 
 /proc/matsci_admin_spawn(var/mob/user, var/datum/material/procgen/M)
 	if(!M)
@@ -204,59 +191,3 @@ var/datum/matsci_panel/matsci_panel_datum
 		var/datum/material/procgen/M = locate(href_list["research"]) in matsci_materials
 		matsci_admin_toggle_researched(usr, M)
 	show(usr)
-
-// ---------------- Debug verbs ----------------
-
-/client/proc/matsci_list_materials()
-	set category = "Debug"
-	set name = "Matsci: List Materials"
-	if(!check_rights(R_DEBUG))
-		return
-	var/dat = "<h2>Procgen materials ([matsci_materials.len])</h2>"
-	dat += "<p>Settings: View Variables on <i>matsci_settings_datum</i>. The Matsci Panel (Admin tab) has buttons for everything.</p>"
-	dat += matsci_materials_table()
-	usr << browse(HTML_SKELETON(dat), "window=matsci_materials;size=1200x500")
-
-/client/proc/matsci_inspect_material()
-	set category = "Debug"
-	set name = "Matsci: Inspect Material"
-	if(!check_rights(R_DEBUG))
-		return
-	var/datum/material/procgen/M = matsci_choose_material(usr, "Which material do you want to inspect?")
-	if(M)
-		debug_variables(M)
-
-/client/proc/matsci_spawn_material()
-	set category = "Debug"
-	set name = "Matsci: Spawn Material"
-	if(!check_rights(R_DEBUG))
-		return
-	matsci_admin_spawn(usr, matsci_choose_material(usr, "Which material do you want to spawn?"))
-
-/client/proc/matsci_generate_material_verb()
-	set category = "Debug"
-	set name = "Matsci: Generate Material"
-	if(!check_rights(R_DEBUG))
-		return
-	matsci_admin_generate(usr)
-
-/client/proc/matsci_reroll_round_set()
-	set category = "Debug"
-	set name = "Matsci: Reroll Asteroid Materials"
-	if(!check_rights(R_DEBUG))
-		return
-	matsci_admin_reroll(usr)
-
-/client/proc/matsci_toggle_researched()
-	set category = "Debug"
-	set name = "Matsci: Toggle Researched"
-	if(!check_rights(R_DEBUG))
-		return
-	matsci_admin_toggle_researched(usr, matsci_choose_material(usr, "Which material's research flag do you want to toggle?"))
-
-/client/proc/matsci_toggle_realloying()
-	set category = "Debug"
-	set name = "Matsci: Toggle Re-alloying"
-	if(!check_rights(R_DEBUG))
-		return
-	matsci_admin_toggle_realloying(usr)
