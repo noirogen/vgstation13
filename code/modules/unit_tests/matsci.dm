@@ -20,7 +20,7 @@
 			for(var/stat in stat_names)
 				var/value = M.vars[stat]
 				best = max(best, value)
-				if(value < low || value > high)
+				if(value < low - 0.001 || value > high + 0.001) // round(x, 0.01) can land a hair under a bound
 					fail("[M.name] (T[tier]) [stat] = [value], outside [low]-[high]")
 			if(best < average)
 				fail("[M.name] (T[tier]) has no stat at or above the tier average [average]")
@@ -426,9 +426,12 @@
 	T1.matsci_set_material(M.id)
 	T2.matsci_set_material(M.id)
 	T3.matsci_set_material(other.id)
+	// False walls start open, like base ones built on a girder; close them so they show their smoothing state
 	var/obj/structure/falsewall/procgen/same = new(above1)
+	same.setDensity(TRUE)
 	same.matsci_set_material(M.id)
 	var/obj/structure/falsewall/procgen/different = new(above2)
+	different.setDensity(TRUE)
 	different.matsci_set_material(other.id)
 	assert_eq(T1.icon_state, "wall-diamond[EAST|NORTH]")
 	assert_eq(T2.icon_state, "wall-diamond[WEST]")
@@ -501,7 +504,7 @@
 	var/obj/item/stack/rods/floor_rods = new(get_step(T, NORTH), 4)
 	var/list/to_use = test_recipe.find_other_reqs(H, sheets, 1)
 	if(!to_use)
-		fail("other_reqs didn't find rods in the other hand and on the floor")
+		fail("other_reqs didn't find rods in the other hand and on the floor (user at [H.x],[H.y],[H.z]; off hand: [H.get_inactive_hand() || "empty"]; held rods in [held_rods.loc]; floor rods in [floor_rods.loc] at [floor_rods.x],[floor_rods.y],[floor_rods.z])")
 	else
 		var/total = 0
 		for(var/obj/item/stack/rods/R in to_use)
@@ -535,7 +538,7 @@
 	assert_eq(A.loaded.get_stack_material_id(), M.id)
 	assert_eq(A.loaded.amount, 1)
 	assert_eq(sheets.amount, 2)
-	if(findtext(M.field_reading(), "known material"))
+	if(findtext(M.field_reading(), "is a known material")) // Not just "known material": "Unknown material" contains it
 		fail("An unresearched material gave a full field reading")
 	A.finish_scan()
 	if(!M.researched)
@@ -550,7 +553,7 @@
 		assert_eq(text2num(tech[Tc_MATERIALS]), 5)
 		assert_eq(text2num(tech[Tc_PLASMATECH]), 4)
 		qdel(report)
-	if(!findtext(M.field_reading(), "known material"))
+	if(!findtext(M.field_reading(), "is a known material"))
 		fail("A researched material gave only hints in its field reading")
 	var/datum/material/procgen/toxic = matsci_generate_material(1, list(), list("toxic" = 1))
 	var/datum/matsci_trait/toxic_trait = matsci_get_trait("toxic")

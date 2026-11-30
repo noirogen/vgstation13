@@ -47,9 +47,9 @@
 /// Stacks are used up (their amount times multiplier, taken from as many stacks as it takes); anything else only has
 /// to be there. Returns stack -> amount to use up, or null if something's missing.
 /datum/stack_recipe/proc/find_other_reqs(var/mob/user, var/obj/item/stack/S, var/multiplier = 1)
-	. = list()
+	var/list/claimed = list()
 	if(!other_reqs.len)
-		return
+		return claimed
 	var/list/nearby = list()
 	var/obj/item/held = user?.get_inactive_hand()
 	if(held)
@@ -65,10 +65,11 @@
 			for(var/obj/item/stack/SS in nearby)
 				if(!istype(SS, looking_for) || SS.gcDestroyed)
 					continue
-				var/taken = min(needed, SS.amount - .[SS]) // Another requirement may have claimed some already
+				var/already = (SS in claimed) ? claimed[SS] : 0 // Another requirement may have claimed some already
+				var/taken = min(needed, SS.amount - already)
 				if(taken <= 0)
 					continue
-				.[SS] += taken
+				claimed[SS] = already + taken
 				needed -= taken
 				if(needed <= 0)
 					break
@@ -82,6 +83,7 @@
 					break
 			if(!found)
 				return null
+	return claimed
 
 /// other_reqs for showing: ", 2 metal rods, a welder nearby"
 /datum/stack_recipe/proc/other_reqs_text()
