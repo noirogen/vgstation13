@@ -846,12 +846,29 @@
 	// Recipes
 	if(!matsci_alloy_recipe_error(matsci_test_recipe(P1.id, 1)))
 		fail("A one-material alloy was allowed")
+	// No caps by default (0 = no limit): any number of materials and parts
+	var/list/big_recipe = matsci_test_recipe(P1.id, 7, MAT_IRON, 5, MAT_GOLD, 1, MAT_SILVER, 1, MAT_GLASS, 3)
+	if(matsci_alloy_recipe_error(big_recipe))
+		fail("A five-material, 17-part alloy was refused with no caps: [matsci_alloy_recipe_error(big_recipe)]")
+	assert_eq(matsci_clamp_parts(500), 500)
+	if(!matsci_alloy_has_room(20))
+		fail("A 20-material mix has no room for more with no cap")
+	// Caps still work when set
+	var/old_components = S.alloy_max_components
+	var/old_parts = S.alloy_max_parts
+	S.alloy_max_components = 3
+	S.alloy_max_parts = 10
 	if(!matsci_alloy_recipe_error(matsci_test_recipe(P1.id, 7, MAT_IRON, 5)))
-		fail("A 12-part alloy was allowed")
+		fail("A 12-part alloy was allowed with a 10-part cap")
 	if(matsci_alloy_recipe_error(matsci_test_recipe(P1.id, 6, MAT_IRON, 4))) // Reduces to 3:2
 		fail("6:4 was refused, though it reduces to 3:2")
 	if(!matsci_alloy_recipe_error(matsci_test_recipe(P1.id, 1, MAT_IRON, 1, MAT_GOLD, 1, MAT_SILVER, 1)))
-		fail("A four-material alloy was allowed")
+		fail("A four-material alloy was allowed with a 3-material cap")
+	assert_eq(matsci_clamp_parts(500), 10)
+	if(matsci_alloy_has_room(3))
+		fail("A 3-material mix has room for more with a 3-material cap")
+	S.alloy_max_components = old_components
+	S.alloy_max_parts = old_parts
 	if(matsci_alloy_recipe_error(list(MAT_GOLD = 1, MAT_SILVER = 1)))
 		fail("A base-only alloy was refused")
 	var/list/reduced = matsci_reduce_ratio(matsci_test_recipe(P1.id, 4, MAT_IRON, 6))

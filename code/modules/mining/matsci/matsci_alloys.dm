@@ -2,8 +2,9 @@
  * MATERIAL SCIENCE: ALLOYS
  *
  * An alloy is a procgen material (a /datum/material/procgen subtype), so it works anywhere procgen materials do. It's
- * made in the alloy furnace (matsci_alloy_furnace.dm) from 2-3 components, procgen or base materials, in a ratio
- * reduced to lowest terms. The same components in the same reduced ratio always give the same alloy.
+ * made in the alloy furnace (matsci_alloy_furnace.dm) from two or more components, procgen or base materials, in a
+ * ratio reduced to lowest terms (alloy_max_components and alloy_max_parts can cap them; 0, the default, is no limit).
+ * The same components in the same reduced ratio always give the same alloy.
  *
  * - Stats and melting point: an average of the components' weighted by share x alloyability.
  * - Alloyability: the components' average, weighted by share.
@@ -221,7 +222,7 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 		initialize_materials()
 	if(!parts || parts.len < 2)
 		return "An alloy needs at least two materials."
-	if(parts.len > S.alloy_max_components)
+	if(S.alloy_max_components > 0 && parts.len > S.alloy_max_components)
 		return "An alloy can have at most [S.alloy_max_components] materials."
 	for(var/mat_id in parts)
 		var/count = parts[mat_id]
@@ -235,9 +236,20 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 				return "[M.name] is already an alloy, and can't be alloyed again."
 			return "[M.processed_name] can't be alloyed."
 	var/total = matsci_total_parts(matsci_reduce_ratio(parts))
-	if(total > S.alloy_max_parts)
+	if(S.alloy_max_parts > 0 && total > S.alloy_max_parts)
 		return "That ratio has [total] parts once reduced; the most an alloy can have is [S.alloy_max_parts]."
 	return null
+
+/// Whether a recipe with this many components has room for another (alloy_max_components, 0 = no limit).
+/proc/matsci_alloy_has_room(var/component_count)
+	var/datum/matsci_settings/S = matsci_settings()
+	return S.alloy_max_components <= 0 || component_count < S.alloy_max_components
+
+/// Clamps a component's parts to 1 and alloy_max_parts (0 = no upper limit).
+/proc/matsci_clamp_parts(var/parts)
+	var/datum/matsci_settings/S = matsci_settings()
+	parts = max(1, round(parts))
+	return S.alloy_max_parts > 0 ? min(parts, S.alloy_max_parts) : parts
 
 /// The alloy this recipe makes, if it's been made before.
 /proc/matsci_find_alloy(var/list/parts)

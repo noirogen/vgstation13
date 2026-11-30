@@ -1,11 +1,11 @@
-// The alloy furnace: load sheets of base or procgen materials, choose 2-3 of them and how many parts of each, and it
+// The alloy furnace: load sheets of base or procgen materials, choose two or more of them and how many parts of each, and it
 // melts them into alloy sheets, one sheet out for each sheet in. Uses power and time (more with tier, less with better
 // micro lasers). A recipe that hasn't been made before makes a new alloy, which the player names (or has a name
 // generated for). Alloys can't go in unless realloying is on. See matsci_alloys.dm for what the alloy turns out like.
 
 /obj/machinery/matsci_alloy_furnace
 	name = "alloy furnace"
-	desc = "Melts sheets of two or three materials together into an alloy, in whatever ratio you set."
+	desc = "Melts sheets of two or more materials together into an alloy, in whatever ratio you set."
 	icon = 'icons/obj/machines/mining_machines.dmi'
 	icon_state = "furnace" // The ore processor's, lit; unlit while unpowered or broken
 	density = TRUE
@@ -158,12 +158,13 @@
 			"amount" = stored[mat_id],
 			"alloy" = matsci_is_alloy(M),
 			"in_mix" = (mat_id in mix),
-			"can_add" = (!working && mix.len < S.alloy_max_components && matsci_alloyable(M)),
+			"can_add" = (!working && matsci_alloy_has_room(mix.len) && matsci_alloyable(M)),
 			"details" = show_details ? matsci_material_details(M) : null,
 		)))
 	data["materials"] = materials
 
-	// The mix: one slot per component the furnace can take, filled in the order they were added
+	// The mix: a slot per component, in the order they were added, then an empty one to add the next into (at least two
+	// slots in all). Up to alloy_furnace_card_slots show as cards side by side; more, as a list.
 	var/list/slots = list()
 	for(var/mat_id in mix)
 		var/datum/material/M = material_list[mat_id]
@@ -174,12 +175,23 @@
 			"icon" = matsci_sheet_icon_base64(M),
 			"parts" = mix[mat_id],
 			"can_less" = (!working && mix[mat_id] > 1),
-			"can_more" = (!working && mix[mat_id] < S.alloy_max_parts),
+			"can_more" = (!working && matsci_clamp_parts(mix[mat_id] + 1) > mix[mat_id]),
 			"details" = matsci_material_details(M),
 		)))
-	for(var/i in mix.len + 1 to S.alloy_max_components)
+	var/empty_slots = 0
+	if(!working)
+		var/any_addable = FALSE
+		for(var/mat_id in stored)
+			if(!(mat_id in mix) && matsci_alloyable(material_list[mat_id]))
+				any_addable = TRUE
+				break
+		if(matsci_alloy_has_room(mix.len) && (any_addable || mix.len < 2))
+			empty_slots = 1
+		empty_slots = max(empty_slots, 2 - mix.len)
+	for(var/i in 1 to empty_slots)
 		slots.Add(list(list("filled" = FALSE)))
 	data["slots"] = slots
+	data["list_mode"] = slots.len > S.alloy_furnace_card_slots
 	data["slot_width"] = round(100 / max(1, slots.len), 0.01)
 	// The line joining the slots runs from the first slot's centre to the last filled one's, and always past the middle,
 	// where it turns down to the result
@@ -258,7 +270,7 @@
 			mix -= mat_id
 	else if(href_list["add"])
 		var/mat_id = href_list["add"]
-		if(stored[mat_id] && !(mat_id in mix) && mix.len < S.alloy_max_components && matsci_alloyable(material_list[mat_id]))
+		if(stored[mat_id] && !(mat_id in mix) && matsci_alloy_has_room(mix.len) && matsci_alloyable(material_list[mat_id]))
 			mix[mat_id] = 1
 	else if(href_list["remove"])
 		mix -= href_list["remove"]
@@ -274,12 +286,13 @@
 			var/new_parts = mix[mat_id]
 			if(href_list["change"] == "set")
 				var/datum/material/M = material_list[mat_id]
-				new_parts = input(usr, "Parts of [M ? lowertext(M.processed_name) : mat_id] per batch (1-[S.alloy_max_parts]):", name, mix[mat_id]) as null|num
+				var/range_text = S.alloy_max_parts > 0 ? "1-[S.alloy_max_parts]" : "at least 1"
+				new_parts = input(usr, "Parts of [M ? lowertext(M.processed_name) : mat_id] per batch ([range_text]):", name, mix[mat_id]) as null|num
 				if(isnull(new_parts) || !(mat_id in mix) || working)
 					return 1
 			else
 				new_parts += text2num(href_list["change"])
-			mix[mat_id] = clamp(round(new_parts), 1, S.alloy_max_parts)
+			mix[mat_id] = matsci_clamp_parts(new_parts)
 	else if(href_list["batches"])
 		var/possible = max(1, max_batches())
 		switch(href_list["batches"])
