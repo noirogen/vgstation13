@@ -9,6 +9,7 @@
 	. += "<b>Sharpness:</b> [sharpness_mod]<br>"
 	. += "<b>Quality:</b> [quality_mod]<br>"
 	. += "<b>Armor:</b> [armor_mod]<br>"
+	. += "<b>Alloyability:</b> [alloyability]<br>"
 	. += "<b>Melting point:</b> [melt_temperature]K<br>"
 	var/list/prim = primary_names()
 	. += "<b>Resembles:</b> [prim.len ? english_list(prim) : "nothing known"]<br>"
@@ -244,6 +245,7 @@
 		return
 	QDEL_NULL(loaded)
 	M.researched = TRUE
+	matsci_update_alloy_research()
 	new /obj/item/weapon/paper/matsci_report(get_turf(src), M)
 	playsound(src, 'sound/machines/twobeep.ogg', 50, 1)
 	visible_message("<span class='notice'>\The [src] prints a report on [lowertext(M.name)].</span>")

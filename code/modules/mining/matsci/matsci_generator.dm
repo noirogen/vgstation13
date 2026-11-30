@@ -81,6 +81,7 @@ var/list/matsci_used_names
 	M.sharpness_mod = round(M.sharpness_mod, 0.01)
 	M.quality_mod = round(M.quality_mod, 0.01)
 	M.armor_mod = round(M.armor_mod, 0.01)
+	M.alloyability = round(M.alloyability, 0.01)
 
 	M.value = matsci_calculate_value(M)
 	M.color = matsci_roll_color(M.primaries)
@@ -447,7 +448,10 @@ var/list/matsci_asteroid_pool_cache = list()
 	P.matsci_minerals = list()
 	P.matsci_pool_cache = list()
 
-	var/list/reuse_candidates = matsci_materials.Copy()
+	var/list/reuse_candidates = list()
+	for(var/datum/material/procgen/M in matsci_materials)
+		if(!matsci_is_alloy(M)) // Alloys are made, not mined
+			reuse_candidates += M
 	var/list/chosen = list()
 
 	var/new_count = rand(S.planet_new_min, S.planet_new_max)
