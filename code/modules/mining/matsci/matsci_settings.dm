@@ -264,6 +264,20 @@ var/datum/matsci_settings/matsci_settings_datum
 		"overlay-plasma" = "crystalline", "overlay-diamond" = "crystalline", "overlay-phazon" = "crystalline",
 	)
 	var/embed_fallback = "embed-iron"
+	/// Wall sprite set (states "<set>0"-"<set>15" and "<set>fwall_*" in minerals.dmi) for each sheet sprite: a material's
+	/// walls look like the walls of the mineral its sheets look like. Adamantine and mythril have no walls of their own.
+	var/list/wall_sprites = list(
+		"sheet-iron" = "wall-iron",
+		"sheet-plasma" = "wall-plasma",
+		"sheet-uranium" = "wall-uranium",
+		"sheet-gold" = "wall-gold",
+		"sheet-silver" = "wall-silver",
+		"sheet-diamond" = "wall-diamond",
+		"sheet-phazon" = "wall-phazon",
+		"sheet-adamantine" = "wall-iron",
+		"sheet-mythril" = "wall-silver",
+	)
+	var/wall_sprite_fallback = "wall-silver"
 	/// How much likelier a sprite of the material's own shape is than any other.
 	var/sprite_shape_weight = 3
 	/// A material's shape: from its traits first, then its primaries, else the default.

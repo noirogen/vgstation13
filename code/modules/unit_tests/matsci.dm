@@ -40,6 +40,20 @@
 	for(var/state in S.ore_sprites + S.sheet_sprites + S.overlay_sprites + S.embed_fallback)
 		if(!has_icon(icon_file, state))
 			fail("[icon_file] has no state [state]")
+	// Every sheet sprite has a wall sprite set, and every set has its smoothing and false wall states
+	for(var/sheet_state in S.sheet_sprites)
+		if(!S.wall_sprites[sheet_state])
+			fail("Sheet sprite [sheet_state] has no wall sprite set")
+	var/list/wall_sets = list(S.wall_sprite_fallback)
+	for(var/sheet_state in S.wall_sprites)
+		wall_sets |= S.wall_sprites[sheet_state]
+	for(var/wall_set in wall_sets)
+		for(var/junction in 0 to 15)
+			if(!has_icon(icon_file, "[wall_set][junction]"))
+				fail("[icon_file] has no state [wall_set][junction]")
+		for(var/suffix in list("fwall_open", "fwall_opening", "fwall_closing"))
+			if(!has_icon(icon_file, "[wall_set][suffix]"))
+				fail("[icon_file] has no state [wall_set][suffix]")
 	for(var/i in 1 to 10)
 		var/datum/material/procgen/M = matsci_generate_material(rand(1, 4))
 		for(var/state in list(M.ore_state, M.sheet_state, M.overlay_state, M.embed_state))
@@ -381,6 +395,53 @@
 	assert_eq(matsci_test_count(T, /obj/item/stack/sheet/mineral/procgen, M.id), 2)
 	for(var/obj/structure/girder/G in T)
 		qdel(G)
+	for(var/obj/item/stack/sheet/dropped in T)
+		qdel(dropped)
+
+	// Walls look like the walls of the mineral the sheets look like
+	var/datum/matsci_settings/S = matsci_settings()
+	M.sheet_state = "sheet-diamond"
+	assert_eq(matsci_wall_sprite(M), "wall-diamond")
+	var/datum/material/procgen/other = matsci_generate_material(2, list(MAT_IRON), list())
+	other.sheet_state = "not a sheet sprite"
+	assert_eq(matsci_wall_sprite(other), S.wall_sprite_fallback)
+	other.sheet_state = "sheet-plasma"
+
+	// Walls only smooth with walls and false walls of their own material:
+	// [M wall][M wall][other wall] with an M false wall above the first and an other false wall above the second
+	var/turf/T1 = T
+	var/turf/T2 = get_step(T1, EAST)
+	var/turf/T3 = get_step(T2, EAST)
+	var/turf/above1 = get_step(T1, NORTH)
+	var/turf/above2 = get_step(T2, NORTH)
+	var/list/old_types = list(T1.type, T2.type, T3.type, above1.type, above2.type)
+	var/list/wall_turfs = list(T1, T2, T3)
+	for(var/turf/wall_turf in wall_turfs)
+		wall_turf.ChangeTurf(/turf/simulated/wall/mineral/procgen)
+	above1.ChangeTurf(/turf/simulated/floor/plating)
+	above2.ChangeTurf(/turf/simulated/floor/plating)
+	T1 = locate(T1.x, T1.y, T1.z)
+	T2 = locate(T2.x, T2.y, T2.z)
+	T3 = locate(T3.x, T3.y, T3.z)
+	T1.matsci_set_material(M.id)
+	T2.matsci_set_material(M.id)
+	T3.matsci_set_material(other.id)
+	var/obj/structure/falsewall/procgen/same = new(above1)
+	same.matsci_set_material(M.id)
+	var/obj/structure/falsewall/procgen/different = new(above2)
+	different.matsci_set_material(other.id)
+	assert_eq(T1.icon_state, "wall-diamond[EAST|NORTH]")
+	assert_eq(T2.icon_state, "wall-diamond[WEST]")
+	assert_eq(T3.icon_state, "wall-plasma0")
+	assert_eq(same.icon_state, "wall-diamond[SOUTH]")
+	assert_eq(different.icon_state, "wall-plasma0")
+	assert_eq(T1.get_paint_state(), "diamond[EAST|NORTH]")
+	qdel(same)
+	qdel(different)
+	var/list/restore = list(T1, T2, T3, above1, above2)
+	for(var/i in 1 to restore.len)
+		var/turf/restored = restore[i]
+		restored.ChangeTurf(old_types[i])
 
 /datum/unit_test/matsci/tile_recipe/start()
 	var/turf/T = run_loc_bottom_left
