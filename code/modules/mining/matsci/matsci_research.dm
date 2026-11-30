@@ -371,23 +371,16 @@
 			var/list/rows = list()
 			for(var/mat_id in composition)
 				var/datum/material/M = material_list[mat_id]
-				var/list/row = list(
+				// Same details as the alloy furnace shows (null for an unresearched material)
+				var/list/details = M ? matsci_material_details(M) : null
+				if(!details)
+					all_known = FALSE
+				rows.Add(list(list(
 					"name" = M ? (istype(M, /datum/material/procgen) ? M.name : M.processed_name) : mat_id,
 					"share" = round(composition[mat_id] * 100),
 					"icon" = matsci_sheet_icon_base64(M),
-					"procgen" = istype(M, /datum/material/procgen),
-					"researched" = TRUE,
-				)
-				if(istype(M, /datum/material/procgen))
-					var/datum/material/procgen/P = M
-					row["researched"] = P.researched
-					row["tier"] = P.tier
-					if(P.researched)
-						row["stats"] = P.stat_summary()
-						row["traits"] = english_list(P.trait_names(TRUE), "none")
-					else
-						all_known = FALSE
-				rows.Add(list(row))
+					"details" = details,
+				)))
 			data["composition"] = rows
 			data["all_known"] = all_known
 			// What its materials do to it shows once every material in it is known
@@ -407,11 +400,7 @@
 			var/datum/material/procgen/M = materials[1]
 			data["name"] = M.name
 			data["researched"] = M.researched
-			data["tier"] = M.tier
-			if(M.researched)
-				data["stats"] = M.stat_summary()
-				data["resembles"] = english_list(M.primary_names(), "nothing")
-				data["traits"] = english_list(M.trait_names(TRUE), "none")
+			data["details"] = matsci_material_details(M) // Same details as the alloy furnace shows (null if unresearched)
 	if(scanning)
 		data["progress"] = scan_duration ? clamp(round((world.time - scan_started) / scan_duration * 100), 0, 100) : 0
 		data["time_left"] = max(0, round((scan_started + scan_duration - world.time) / 10))
