@@ -45,10 +45,23 @@ Used In File(s): code\modules\mining\matsci\matsci_alloy_furnace.dm
 	.afCentre .link, .afCentre .disabled, .afCentre .selected, .afCentre .linkDanger { float: none; display: inline-block; vertical-align: top; }
 	.afClear { clear: both; }
 	.afListRows { width: 100%; border-collapse: collapse; }
-	.afListCell { background: #1c1c1c; border-top: 1px solid #40628a; border-bottom: 1px solid #40628a; padding: 4px; vertical-align: middle; }
-	.afListRows td.afIconCell { border-left: 1px solid #40628a; }
-	.afListParts { width: 150px; white-space: nowrap; text-align: center; border-right: 1px solid #40628a; }
-	.afListEmpty { border: 1px dashed #555555; color: #777777; text-align: center; background: transparent; }
+	.afListRowCell { padding: 3px 0; vertical-align: middle; }
+	.afRowBox { background: #1c1c1c; border: 1px solid #40628a; padding: 6px; }
+	.afRowEmpty { border: 1px dashed #555555; background: transparent; color: #777777; text-align: center; padding: 4px; }
+	.afRowLayout { width: 100%; border-collapse: collapse; }
+	.afRowLayout td { vertical-align: top; padding: 0; }
+	td.afRowIcon { width: 40px; vertical-align: middle; }
+	td.afRowInfo { padding: 0 8px 0 0; border-right: 1px solid #333333; }
+	td.afRowParts { width: 140px; text-align: center; vertical-align: middle; white-space: nowrap; padding-left: 8px; }
+	.afRowHead { border-bottom: 1px solid #333333; margin-bottom: 3px; padding-bottom: 2px; }
+	.afBadge { float: right; font-size: 10px; color: #98B0C3; border: 1px solid #40628a; padding: 0 4px; line-height: 150%; }
+	.afRowStats { width: auto; margin-bottom: 2px; }
+	.afRowStats td { padding: 0 14px 0 0; }
+	.afRowStats td.afStatLabel { padding-right: 4px; }
+	.afPartsCount { font-weight: bold; margin-bottom: 2px; }
+	.afPills { margin-top: 2px; }
+	.afPill { display: inline-block; font-size: 10px; line-height: 150%; border: 1px solid #555555; background: #262626; padding: 0 4px; margin: 1px 2px 1px 0; color: #e9c183; }
+	.afNoTraits { font-size: 10px; color: #777777; }
 	.afBusCell { width: 24px; position: relative; padding: 0; }
 	.afBusStub { position: absolute; left: 0; right: 11px; top: 50%; height: 2px; background: #e08a2c; }
 	.afBusLine { position: absolute; right: 11px; width: 2px; top: 0; bottom: 0; background: #e08a2c; }
@@ -114,32 +127,42 @@ Used In File(s): code\modules\mining\matsci\matsci_alloy_furnace.dm
 	{{for data.slots}}
 		{{if value.filled}}
 			<tr>
-				<td class="afListCell afIconCell">{{if value.icon}}<img class="afSprite" src="data:image/png;base64,{{:value.icon}}">{{/if}}</td>
-				<td class="afListCell">
-					<span class="afName">{{:value.name}}</span>
-					{{if value.details}}
-						<div class="afDetails">
-							<b>Tier</b> {{:value.details.tier}}{{for value.details.stats :stat:si}} &middot; <b>{{:stat.label}}</b> {{:stat.value}}{{/for}}<br>
-							<b>Resembles</b> {{:value.details.resembles}} &middot; <b>Traits</b> {{for value.details.traits :trait:ti}}{{:ti ? ', ' : ''}}{{:trait.name}} {{:trait.strength}} <span class="afNeeds">(needs {{:trait.threshold}}%)</span>{{empty}}none{{/for}}
-						</div>
-					{{else}}
-						<div class="afUnknown">Unresearched: its properties are unknown.</div>
-					{{/if}}
-				</td>
-				<td class="afListCell afListParts">
-					<div>{{:value.parts}} part{{:value.parts == 1 ? '' : 's'}}</div>
-					<div class="afParts">
-						{{:helper.link('', 'minus', {'parts' : value.id, 'change' : -1}, value.can_less ? null : 'disabled')}}
-						{{:helper.link('Set', 'pencil', {'parts' : value.id, 'change' : 'set'}, data.working ? 'disabled' : null)}}
-						{{:helper.link('', 'plus', {'parts' : value.id, 'change' : 1}, value.can_more ? null : 'disabled')}}
-						{{:helper.link('', 'close', {'remove' : value.id}, data.working ? 'disabled' : null)}}
+				<td class="afListRowCell">
+					<div class="afRowBox">
+						<table class="afRowLayout"><tr>
+							<td class="afRowIcon">{{if value.icon}}<img class="afSprite" src="data:image/png;base64,{{:value.icon}}">{{/if}}</td>
+							<td class="afRowInfo">
+								<div class="afRowHead"><span class="afName">{{:value.name}}</span>{{if value.details}}<span class="afBadge">Tier {{:value.details.tier}}</span>{{/if}}</div>
+								{{if value.details}}
+									<table class="afStats afRowStats">
+										<tr><td class="afStatLabel">Blunt</td><td>{{:value.details.stats[0].value}}</td><td class="afStatLabel">Sharp</td><td>{{:value.details.stats[1].value}}</td><td class="afStatLabel">Quality</td><td>{{:value.details.stats[2].value}}</td></tr>
+										<tr><td class="afStatLabel">Armor</td><td>{{:value.details.stats[3].value}}</td><td class="afStatLabel">Alloy.</td><td>{{:value.details.stats[4].value}}</td><td class="afStatLabel">Melts</td><td>{{:value.details.stats[5].value}}</td></tr>
+									</table>
+									<div class="afDetails"><b>Resembles</b> {{:value.details.resembles}}</div>
+									<div class="afPills">
+										{{for value.details.traits :trait:ti}}<span class="afPill">{{:trait.name}} {{:trait.strength}} <span class="afNeeds">&middot; needs {{:trait.threshold}}%</span></span>{{empty}}<span class="afNoTraits">No traits</span>{{/for}}
+									</div>
+								{{else}}
+									<div class="afUnknown">Unresearched: its properties are unknown.</div>
+								{{/if}}
+							</td>
+							<td class="afRowParts">
+								<div class="afPartsCount">{{:value.parts}} part{{:value.parts == 1 ? '' : 's'}}</div>
+								<div class="afParts">
+									{{:helper.link('', 'minus', {'parts' : value.id, 'change' : -1}, value.can_less ? null : 'disabled')}}
+									{{:helper.link('Set', 'pencil', {'parts' : value.id, 'change' : 'set'}, data.working ? 'disabled' : null)}}
+									{{:helper.link('', 'plus', {'parts' : value.id, 'change' : 1}, value.can_more ? null : 'disabled')}}
+									{{:helper.link('', 'close', {'remove' : value.id}, data.working ? 'disabled' : null)}}
+								</div>
+							</td>
+						</tr></table>
 					</div>
 				</td>
 				<td class="afBusCell"><div class="afBusStub"></div><div class="afBusLine {{:index == 0 ? 'afBusFirst' : ''}}"></div></td>
 			</tr>
 		{{else}}
 			<tr>
-				<td class="afListCell afListEmpty" colspan="3">Empty &middot; add a stored material</td>
+				<td class="afListRowCell"><div class="afRowBox afRowEmpty">Empty &middot; add a stored material</div></td>
 				<td class="afBusCell"><div class="afBusLine"></div></td>
 			</tr>
 		{{/if}}
