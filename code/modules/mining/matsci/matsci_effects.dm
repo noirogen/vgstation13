@@ -68,6 +68,8 @@ var/list/matsci_passive_traits = list("toxic", "radioactive")
 	var/applied_slowdown = FALSE
 	/// Stat multiplier for stock parts made from replacement materials in the protolathe. Nothing reads it yet.
 	var/efficiency = 1
+	/// What the protolathe's scaling changed: list(label, old value, new value) each. Shown by the material analyser.
+	var/list/stat_changes = list()
 
 /datum/component/matsci_traits/initialize(var/list/new_traits, var/new_color)
 	if(!isatom(parent))

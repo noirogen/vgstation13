@@ -28,6 +28,13 @@ var/list/matsci_scaling_table = list(
 	list(/obj/item/clothing, "armor", "armor_mod", FALSE),
 	list(/obj/item/weapon/reagent_containers/glass, "volume", "quality_mod", FALSE),
 )
+/// How the scaled vars are named in the material analyser's item breakdown.
+var/list/matsci_scaling_labels = list(
+	"maxcharge" = "Max charge",
+	"charge_cost" = "Energy per shot",
+	"armor" = "Armor",
+	"volume" = "Volume",
+)
 
 /// Stat var name -> multiplier for something made from design D with these replacements. Each replacement's stat is
 /// compared with the base material it replaced, weighted by that material's share of the design's cost.
@@ -54,9 +61,11 @@ var/list/matsci_scaling_table = list(
 		mults[stat] = clamp(mults[stat], S.scaling_min, S.scaling_max)
 	return mults
 
-/// Scales O's family vars (matsci_scaling_table) by the stat multipliers.
+/// Scales O's family vars (matsci_scaling_table) by the stat multipliers. Returns what changed, for the material
+/// analyser: a list of list(label, old value, new value).
 /proc/matsci_scale_item(var/obj/O, var/list/mults)
 	var/datum/matsci_settings/S = matsci_settings()
+	var/list/changes = list()
 	for(var/list/entry in matsci_scaling_table)
 		if(!istype(O, entry[1]))
 			continue
@@ -67,13 +76,19 @@ var/list/matsci_scaling_table = list(
 		if(entry[4])
 			mult = 1 / mult
 		var/value = O.vars[var_name]
+		var/label = matsci_scaling_labels[var_name] || var_name
 		if(islist(value))
 			var/list/L = value
 			for(var/key in L)
 				if(isnum(L[key]))
-					L[key] = matsci_scaled_value(L[key], mult, var_name == "armor" ? S.scaled_armor_cap : null)
+					var/old = L[key]
+					L[key] = matsci_scaled_value(old, mult, var_name == "armor" ? S.scaled_armor_cap : null)
+					if(L[key] != old)
+						changes.Add(list(list("[label] ([key])", old, L[key])))
 		else if(isnum(value))
 			O.vars[var_name] = matsci_scaled_value(value, mult)
+			if(O.vars[var_name] != value)
+				changes.Add(list(list(label, value, O.vars[var_name])))
 	// Keep dependent values in step
 	if(istype(O, /obj/item/weapon/cell))
 		var/obj/item/weapon/cell/C = O
@@ -84,6 +99,7 @@ var/list/matsci_scaling_table = list(
 			G.reagents.maximum_volume = G.volume
 	if(istype(O, /obj/item/weapon/gun/energy) && mults["quality_mod"] != 1)
 		matsci_fit_gun_cell(O)
+	return changes
 
 /// Makes an energy gun's cell hold a whole number of shots at its (scaled) charge cost, so its charge icon reads empty
 /// when it can't fire. Rounds to the nearest whole shot.
@@ -181,9 +197,11 @@ var/list/matsci_scaling_table = list(
 			G.projectile_color = tint
 	O.material_type = best
 	var/list/mults = matsci_stat_multipliers(D, replacements)
-	matsci_scale_item(O, mults)
+	var/list/changes = matsci_scale_item(O, mults)
 	var/datum/component/matsci_traits/C = matsci_attach_traits(O, traits, tint || best.color)
-	if(istype(O, /obj/item/weapon/stock_parts))
-		if(!C)
-			C = O.add_component(/datum/component/matsci_traits, list(), tint || best.color)
-		C.efficiency = mults["quality_mod"]
+	if(!C && (changes.len || istype(O, /obj/item/weapon/stock_parts)))
+		C = O.add_component(/datum/component/matsci_traits, list(), tint || best.color)
+	if(C)
+		C.stat_changes = changes
+		if(istype(O, /obj/item/weapon/stock_parts))
+			C.efficiency = mults["quality_mod"]
