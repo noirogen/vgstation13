@@ -696,3 +696,157 @@
 			cell_traits.process()
 		assert_eq(charged_cell.charge, S.charged_cell_rate)
 	qdel(charged_cell)
+
+/datum/unit_test/matsci/alloys/start()
+	var/datum/matsci_settings/S = matsci_settings()
+	var/datum/material/iron = material_list[MAT_IRON]
+	var/datum/material/procgen/P1 = matsci_generate_material(2, list(MAT_IRON), list("toxic" = 1.2))
+	var/datum/material/procgen/P2 = matsci_generate_material(3, list(MAT_PLASMA), list("luminous" = 1))
+
+	// Alloyability: 1 for everything, unless a trait (crystalline) changes it
+	for(var/i in 1 to 10)
+		var/datum/material/procgen/R = matsci_generate_material(rand(1, 4), null, list())
+		assert_eq(R.alloyability, 1)
+	assert_eq(matsci_alloyability(iron), 1)
+	var/datum/material/procgen/crystal = matsci_generate_material(2, null, list("crystalline" = 1))
+	assert_eq(crystal.alloyability, round(1 - S.crystalline_alloyability_loss, 0.01))
+
+	// Recipes
+	if(!matsci_alloy_recipe_error(matsci_test_recipe(P1.id, 1)))
+		fail("A one-material alloy was allowed")
+	if(!matsci_alloy_recipe_error(matsci_test_recipe(P1.id, 7, MAT_IRON, 5)))
+		fail("A 12-part alloy was allowed")
+	if(matsci_alloy_recipe_error(matsci_test_recipe(P1.id, 6, MAT_IRON, 4))) // Reduces to 3:2
+		fail("6:4 was refused, though it reduces to 3:2")
+	if(!matsci_alloy_recipe_error(matsci_test_recipe(P1.id, 1, MAT_IRON, 1, MAT_GOLD, 1, MAT_SILVER, 1)))
+		fail("A four-material alloy was allowed")
+	if(matsci_alloy_recipe_error(list(MAT_GOLD = 1, MAT_SILVER = 1)))
+		fail("A base-only alloy was refused")
+	var/list/reduced = matsci_reduce_ratio(matsci_test_recipe(P1.id, 4, MAT_IRON, 6))
+	assert_eq(reduced[P1.id], 2)
+	assert_eq(reduced[MAT_IRON], 3)
+	assert_eq(matsci_alloy_key(matsci_test_recipe(MAT_IRON, 3, P1.id, 2)), matsci_alloy_key(reduced))
+
+	// Names
+	if(!matsci_alloy_name_error("Ab"))
+		fail("A two-letter alloy name was allowed")
+	if(!matsci_alloy_name_error("Bad<b>name"))
+		fail("An alloy name with markup was allowed")
+	if(!matsci_alloy_name_error(matsci_clean_alloy_name("iron")))
+		fail("An alloy was allowed to take a base material's name")
+	assert_eq(matsci_clean_alloy_name("  testing   steel "), "Testing steel")
+	var/alloy_name = "Unit test alloy [rand(1000, 9999)]"
+	alloy_name = replacetext(alloy_name, "0", "a") // Digits aren't allowed
+	for(var/digit in list("1", "2", "3", "4", "5", "6", "7", "8", "9"))
+		alloy_name = replacetext(alloy_name, digit, "b")
+	if(matsci_alloy_name_error(alloy_name))
+		fail("A good alloy name was refused: [matsci_alloy_name_error(alloy_name)]")
+
+	// Making one: stats weighted by share x alloyability, highest tier, primaries and traits over their shares
+	var/datum/material/procgen/alloy/A = matsci_make_alloy(matsci_test_recipe(P1.id, 2, MAT_IRON, 1), alloy_name)
+	if(!A)
+		fail("Couldn't make an alloy of [P1.name] and iron")
+		return
+	assert_eq(A.name, alloy_name)
+	if(!matsci_name_taken(alloy_name))
+		fail("The alloy's name wasn't claimed")
+	assert_eq(matsci_get_material(A.id), A)
+	assert_eq(A.tier, 2)
+	var/w1 = (2 / 3) * P1.alloyability
+	var/w2 = (1 / 3) * matsci_alloyability(iron)
+	var/expected_quality = round((P1.quality_mod * w1 + iron.quality_mod * w2) / (w1 + w2), 0.01)
+	if(abs(A.quality_mod - expected_quality) > 0.011)
+		fail("Alloy quality is [A.quality_mod], expected [expected_quality]")
+	var/expected_alloyability = round((2 / 3) * P1.alloyability + (1 / 3) * matsci_alloyability(iron), 0.01)
+	if(abs(A.alloyability - expected_alloyability) > 0.011)
+		fail("Alloy alloyability is [A.alloyability], expected [expected_alloyability]")
+	if(!(MAT_IRON in A.primaries))
+		fail("An alloy of an ironlike material and iron isn't ironlike")
+	// Toxic is 2/3 of it, over the highest threshold, and keeps its strength
+	assert_eq(A.traits["toxic"], 1.2)
+	if(!A.trait_thresholds["toxic"])
+		fail("The alloy didn't record the toxic threshold")
+
+	// The same recipe in any order or multiple gives the same alloy; another ratio gives another
+	assert_eq(matsci_make_alloy(matsci_test_recipe(MAT_IRON, 2, P1.id, 4)), A)
+	assert_eq(matsci_find_alloy(matsci_test_recipe(MAT_IRON, 3, P1.id, 6)), A)
+	var/datum/material/procgen/alloy/other = matsci_make_alloy(matsci_test_recipe(P1.id, 1, MAT_IRON, 1))
+	if(!other || other == A)
+		fail("A different ratio didn't make a different alloy")
+
+	// Small shares: no primary under alloy_primary_share, no trait under the lowest threshold
+	var/datum/material/procgen/alloy/thin = matsci_make_alloy(matsci_test_recipe(P2.id, 1, MAT_IRON, 9))
+	if(MAT_PLASMA in thin.primaries)
+		fail("A 10% plasmalike share made a plasmalike alloy")
+	if(thin.traits["luminous"])
+		fail("A 10% luminous share made a luminous alloy")
+	assert_eq(thin.tier, 3)
+
+	// Base materials bring their traits
+	var/datum/material/procgen/alloy/hot = matsci_make_alloy(matsci_test_recipe(MAT_URANIUM, 3, P1.id, 1))
+	assert_eq(hot.traits["radioactive"], S.base_material_traits[MAT_URANIUM]["radioactive"])
+
+	// Research: known once every component is
+	P1.researched = FALSE
+	var/datum/material/procgen/alloy/unknown = matsci_make_alloy(matsci_test_recipe(P1.id, 1, MAT_GOLD, 2))
+	if(unknown.researched)
+		fail("An alloy with an unresearched component was researched")
+	P1.researched = TRUE
+	matsci_update_alloy_research()
+	if(!unknown.researched)
+		fail("An alloy wasn't researched once all its components were")
+	var/datum/material/procgen/alloy/base_only = matsci_make_alloy(list(MAT_GOLD = 1, MAT_SILVER = 1))
+	if(!base_only || !base_only.researched)
+		fail("A base-only alloy should be researched from the start")
+
+	// Realloying is off by default; the admin toggle allows it
+	var/old_realloying = S.allow_realloying
+	S.allow_realloying = FALSE
+	if(!matsci_alloy_recipe_error(matsci_test_recipe(A.id, 1, MAT_IRON, 1)))
+		fail("An alloy was allowed as a component with realloying off")
+	if(matsci_alloyable(A))
+		fail("An alloy counts as alloyable with realloying off")
+	S.allow_realloying = TRUE
+	if(matsci_alloy_recipe_error(matsci_test_recipe(A.id, 1, MAT_IRON, 1)))
+		fail("An alloy was refused as a component with realloying on")
+	S.allow_realloying = old_realloying
+
+	// Alloy sheets are procgen sheets; the furnace knows base sheets by exact type
+	var/turf/T = run_loc_bottom_left
+	var/obj/item/stack/sheet/mineral/procgen/alloy_sheets = A.spawn_sheets(T, 5)
+	assert_eq(alloy_sheets.get_stack_material_id(), A.id)
+	assert_eq(matsci_alloy_sheet_material(alloy_sheets), A)
+	var/obj/item/stack/sheet/metal/metal = new(T, 5)
+	assert_eq(matsci_alloy_sheet_material(metal), iron)
+	var/obj/item/stack/sheet/glass/rglass/reinforced = new(T, 5)
+	if(matsci_alloy_sheet_material(reinforced))
+		fail("The alloy furnace takes reinforced glass as a material")
+	qdel(alloy_sheets)
+	qdel(metal)
+	qdel(reinforced)
+
+	// The furnace: batches from what's stored, ejecting
+	var/obj/machinery/matsci_alloy_furnace/F = new(T)
+	F.stored = matsci_test_recipe(P1.id, 5, MAT_IRON, 2)
+	F.mix = matsci_test_recipe(P1.id, 2, MAT_IRON, 1)
+	assert_eq(F.max_batches(), 2)
+	F.eject(MAT_IRON, 2)
+	assert_eq(F.max_batches(), 0)
+	if(F.stored[MAT_IRON])
+		fail("Ejecting all the iron left some stored")
+	qdel(F)
+	for(var/obj/item/I in T)
+		qdel(I)
+
+	// Saved and restored with its recipe
+	var/datum/material/procgen/alloy/copy = new
+	copy.deserialize(A.serialize())
+	assert_eq(copy.components[P1.id], A.components[P1.id])
+	assert_eq(copy.alloyability, A.alloyability)
+	assert_eq(copy.trait_thresholds["toxic"], A.trait_thresholds["toxic"])
+
+/// Builds a recipe (material ID -> parts) from ID, parts pairs. list() can't take variable keys.
+/proc/matsci_test_recipe(...)
+	. = list()
+	for(var/i = 1; i < args.len; i += 2)
+		.[args[i]] = args[i + 1]
