@@ -468,7 +468,6 @@
 	qdel(sheets)
 
 /datum/unit_test/matsci/rod_recipes/start()
-	var/turf/T = run_loc_bottom_left
 	var/datum/material/procgen/M = matsci_generate_material(2, list(MAT_GLASS), list())
 	var/obj/item/stack/sheet/mineral/procgen/sheets = new(null, 10, M.id)
 	// Same totals as reinforced glass: a sheet and a rod for each reinforced glass sheet
@@ -494,14 +493,17 @@
 	for(var/missing in expected)
 		fail("Glass-primary procgen sheets have no recipe for [missing]")
 
-	// other_reqs: stacks in the other hand or on the floor nearby, only as much as needed, times the multiplier
-	var/mob/living/carbon/human/H = new(T)
+	// other_reqs: stacks in the other hand or on the floor nearby, only as much as needed, times the multiplier.
+	// On the station like the autolathe and smelting tests: a mob put in the map-edge space of the run area gets moved
+	// to another z-level. Everything made here is deleted at the end.
+	var/turf/centre = locate(101, 101, 1)
+	var/mob/living/carbon/human/H = new(centre)
 	var/datum/stack_recipe/test_recipe = new("test", /obj/structure/window/procgen/reinforced/loose, 1, other_reqs = list(/obj/item/stack/rods = 2))
 	if(test_recipe.find_other_reqs(H, sheets, 1))
 		fail("A recipe with other_reqs was buildable without them")
-	var/obj/item/stack/rods/held_rods = new(T, 1)
+	var/obj/item/stack/rods/held_rods = new(centre, 1)
 	H.put_in_inactive_hand(held_rods)
-	var/obj/item/stack/rods/floor_rods = new(get_step(T, NORTH), 4)
+	var/obj/item/stack/rods/floor_rods = new(get_step(centre, NORTH), 4)
 	var/list/to_use = test_recipe.find_other_reqs(H, sheets, 1)
 	if(!to_use)
 		fail("other_reqs didn't find rods in the other hand and on the floor (user at [H.x],[H.y],[H.z]; off hand: [H.get_inactive_hand() || "empty"]; held rods in [held_rods.loc]; floor rods in [floor_rods.loc] at [floor_rods.x],[floor_rods.y],[floor_rods.z])")
@@ -521,6 +523,7 @@
 	var/datum/stack_recipe/same_type = new("test", /obj/structure/window/procgen/loose, 1, other_reqs = list(/obj/item/stack/rods = 5))
 	if(same_type.find_other_reqs(H, floor_rods, 1))
 		fail("A stack counted towards its own other_reqs")
+	qdel(held_rods)
 	qdel(floor_rods)
 	qdel(H)
 	qdel(sheets)
@@ -535,8 +538,9 @@
 	if(!A.loaded)
 		fail("The material analyser didn't take a sample")
 		return
-	assert_eq(A.loaded.get_stack_material_id(), M.id)
-	assert_eq(A.loaded.amount, 1)
+	var/obj/item/stack/sample = A.loaded
+	assert_eq(sample.get_stack_material_id(), M.id)
+	assert_eq(sample.amount, 1)
 	assert_eq(sheets.amount, 2)
 	if(findtext(M.field_reading(), "is a known material")) // Not just "known material": "Unknown material" contains it
 		fail("An unresearched material gave a full field reading")
@@ -585,6 +589,32 @@
 	assert_eq(reports, 1)
 	qdel(ore)
 	qdel(DA)
+
+	// Items: the analyser researches what they're made of, prints a breakdown and gives them back
+	var/datum/material/procgen/hidden = matsci_generate_material(2, list(MAT_IRON), list())
+	var/obj/item/weapon/coin/procgen/coin = hidden.create_coin(T)
+	var/obj/machinery/matsci_analyser/item_analyser = new(T)
+	item_analyser.stat = 0
+	coin.forceMove(item_analyser)
+	item_analyser.loaded = coin
+	if(!item_analyser.loaded_is_item())
+		fail("The analyser treats a coin as a material sample")
+	if(!(hidden in item_analyser.loaded_materials()))
+		fail("The analyser doesn't see what a coin is made of")
+	item_analyser.finish_scan()
+	if(!hidden.researched)
+		fail("Analysing an item didn't research its material")
+	if(coin.loc != T || item_analyser.loaded)
+		fail("The analysed item wasn't given back")
+	var/obj/item/weapon/paper/matsci_item_report/item_report = locate() in T
+	if(!item_report)
+		fail("The analyser printed no breakdown of the item")
+	else if(!findtext(item_report.info, hidden.name))
+		fail("The item breakdown doesn't list its material")
+	for(var/obj/item/weapon/paper/P in T)
+		qdel(P)
+	qdel(coin)
+	qdel(item_analyser)
 
 /datum/unit_test/matsci/coins/start()
 	var/turf/T = run_loc_bottom_left
@@ -691,6 +721,14 @@
 	if(!traits || !traits["luminous"])
 		fail("Fabricated cell didn't get its material's traits")
 	assert_eq(lowertext(C.color), lowertext(M.color))
+	// What the scaling changed is recorded for the material analyser, and the cell is all its material
+	var/list/changes = matsci_item_stat_changes(C)
+	var/list/first_change = changes.len ? changes[1] : null
+	if(!first_change || first_change[1] != "Max charge" || first_change[2] != base_max || first_change[3] != C.maxcharge)
+		fail("The cell's max charge change wasn't recorded: [json_encode(changes)]")
+	var/list/composition = matsci_item_composition(C)
+	if(abs(composition[M.id] - 1) > 0.001)
+		fail("A cell made only of [M.name] is [composition[M.id]] of it")
 	qdel(C)
 
 	// Several materials: named after all of them (best first) or the best only, and tinted with a blend
@@ -850,10 +888,32 @@
 		fail("Alloy alloyability is [A.alloyability], expected [expected_alloyability]")
 	if(!(MAT_IRON in A.primaries))
 		fail("An alloy of an ironlike material and iron isn't ironlike")
-	// Toxic is 2/3 of it, over the highest threshold, and keeps its strength
+	// Toxic is 2/3 of it, over the highest threshold, and keeps its strength; with one toxic component, the alloy's own
+	// threshold is that component's
 	assert_eq(A.traits["toxic"], 1.2)
-	if(!A.trait_thresholds["toxic"])
-		fail("The alloy didn't record the toxic threshold")
+	assert_eq(A.trait_thresholds["toxic"], P1.trait_thresholds["toxic"])
+
+	// Thresholds: rolled per trait when a material is generated, and averaged by share in an alloy
+	var/toxic_threshold = P1.trait_thresholds["toxic"]
+	if(!isnum(toxic_threshold) || toxic_threshold < S.alloy_trait_share_min || toxic_threshold > S.alloy_trait_share_max)
+		fail("[P1.name]'s toxic threshold is [toxic_threshold], outside [S.alloy_trait_share_min]-[S.alloy_trait_share_max]")
+	var/datum/material/procgen/low = matsci_generate_material(1, list(MAT_IRON), list("toxic" = 1))
+	var/datum/material/procgen/high = matsci_generate_material(1, list(MAT_IRON), list("toxic" = 2))
+	low.trait_thresholds["toxic"] = 0.2
+	high.trait_thresholds["toxic"] = 0.5
+	var/list/both_toxic = matsci_alloy_properties(matsci_test_recipe(low.id, 1, high.id, 1, MAT_GOLD, 2))
+	if(abs(both_toxic["trait_thresholds"]["toxic"] - 0.35) > 0.001) // Half each: (0.2 + 0.5) / 2
+		fail("Two toxic components with thresholds 0.2 and 0.5 in equal shares averaged to [both_toxic["trait_thresholds"]["toxic"]]")
+	assert_eq(both_toxic["traits"]["toxic"], 2) // 50% of the alloy has it, over 35%; strongest strength
+	var/list/low_only = matsci_alloy_properties(matsci_test_recipe(low.id, 1, MAT_GOLD, 3)) // 25%, needs 20%
+	assert_eq(low_only["traits"]["toxic"], 1)
+	var/list/high_only = matsci_alloy_properties(matsci_test_recipe(high.id, 1, MAT_GOLD, 3)) // 25%, needs 50%
+	if(high_only["traits"]["toxic"])
+		fail("A trait carried over at 25% though its threshold is 50%")
+	var/datum/material/procgen/alloy/averaged = matsci_make_alloy(matsci_test_recipe(low.id, 1, high.id, 1, MAT_GOLD, 2))
+	if(abs(averaged.trait_thresholds["toxic"] - 0.35) > 0.001)
+		fail("The alloy kept a toxic threshold of [averaged.trait_thresholds["toxic"]], not the averaged 0.35")
+	assert_eq(averaged.traits["toxic"], 2)
 
 	// The same recipe in any order or multiple gives the same alloy; another ratio gives another
 	assert_eq(matsci_make_alloy(matsci_test_recipe(MAT_IRON, 2, P1.id, 4)), A)
