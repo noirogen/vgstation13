@@ -158,6 +158,8 @@ var/list/datum/matsci_trait/matsci_traits
 	M.sharpness_mod *= bonus
 	M.quality_mod *= bonus
 	M.armor_mod *= bonus
+	var/datum/matsci_settings/S = matsci_settings()
+	M.alloyability = max(S.alloyability_floor, M.alloyability * (1 - S.crystalline_alloyability_loss * strength))
 
 /datum/matsci_trait/dense
 	id = "dense"

@@ -46,6 +46,8 @@ var/matsci_material_counter = 0
 	var/list/primaries = list()
 	/// Trait ID -> rolled strength.
 	var/list/traits = list()
+	/// How much weight this material's stats get in an alloy (see matsci_alloys.dm).
+	var/alloyability = 1
 	/// Stats and traits are hidden from players until researched.
 	var/researched = FALSE
 	/// Materials can only be renamed once.
@@ -96,7 +98,7 @@ var/matsci_material_counter = 0
 
 /// One-line stat summary.
 /datum/material/procgen/proc/stat_summary()
-	return "blunt [brunt_damage_mod], sharpness [sharpness_mod], quality [quality_mod], armor [armor_mod], melts at [melt_temperature]K"
+	return "blunt [brunt_damage_mod], sharpness [sharpness_mod], quality [quality_mod], armor [armor_mod], alloyability [alloyability], melts at [melt_temperature]K"
 
 /// Text for examining ore or sheets of this material.
 /datum/material/procgen/proc/examine_text()
@@ -123,6 +125,7 @@ var/matsci_material_counter = 0
 		"quality_mod" = quality_mod,
 		"armor_mod" = armor_mod,
 		"melt_temperature" = melt_temperature,
+		"alloyability" = alloyability,
 		"value" = value,
 		"color" = color,
 		"sprite_shape" = sprite_shape,
@@ -149,6 +152,7 @@ var/matsci_material_counter = 0
 	quality_mod = data["quality_mod"]
 	armor_mod = data["armor_mod"]
 	melt_temperature = data["melt_temperature"]
+	alloyability = isnum(data["alloyability"]) ? data["alloyability"] : 1
 	value = data["value"]
 	color = data["color"]
 	sprite_shape = data["sprite_shape"]

@@ -109,6 +109,39 @@ var/datum/matsci_settings/matsci_settings_datum
 	var/list/trait_strength_min_by_tier = list(0.5, 0.7, 0.9, 1.1)
 	var/list/trait_strength_max_by_tier = list(1.0, 1.2, 1.5, 1.8)
 
+	// ---------------- Alloying ----------------
+	/// Lets alloys go into the alloy furnace as components. Admins toggle it with "Matsci: Toggle Re-alloying".
+	var/allow_realloying = FALSE
+	/// An alloy has 2 to this many components.
+	var/alloy_max_components = 3
+	/// Cap on an alloy's total parts, after reducing the ratio (4:6 is 2:3, 5 parts).
+	var/alloy_max_parts = 10
+	/// Alloyability weights a component's stats in an alloy's average. Every material's is 1 unless a trait changes it.
+	/// Crystalline lowers it by this fraction per point of strength, down to alloyability_floor.
+	var/crystalline_alloyability_loss = 0.25
+	var/alloyability_floor = 0.2
+	/// A primary property carries over if the components that have it make up at least this share of the alloy.
+	/// Base materials count as their own primary.
+	var/alloy_primary_share = 0.3
+	/// A trait carries over, at its strongest component's strength, if the components that have it make up at least a
+	/// share rolled between these (once per trait, when the alloy is first made).
+	var/alloy_trait_share_min = 0.2
+	var/alloy_trait_share_max = 0.6
+	/// Base materials count as having these traits (trait -> strength) when alloyed.
+	var/list/base_material_traits = list(
+		MAT_URANIUM = list("radioactive" = 1),
+		MAT_PLASMA = list("toxic" = 1),
+		MAT_PHAZON = list("phasic" = 1),
+	)
+	/// Player-chosen alloy names: length limits.
+	var/alloy_name_min_length = 3
+	var/alloy_name_max_length = 24
+	/// Alloy furnace: time per part made, with tier 1 micro lasers, times the alloy's tier multiplier.
+	var/alloy_time_per_part = 1 SECONDS
+	var/list/alloy_tier_time_mult = list(1, 1.25, 1.5, 2)
+	/// Alloy furnace storage: sheets per matter bin, times the bin's rating.
+	var/alloy_storage_per_bin = 50
+
 	// ---------------- Sheet crafting ----------------
 	/// Glass-primary variants (windows, windoors, table doors, glass floors) get the glass version's health times
 	/// (material armor / glass armor) times (material quality / glass quality). Each ratio is clamped to this range.
