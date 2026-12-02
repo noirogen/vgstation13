@@ -1949,6 +1949,7 @@
 #include "code\modules\mining\matsci\matsci_alloys.dm"
 #include "code\modules\mining\matsci\matsci_coins.dm"
 #include "code\modules\mining\matsci\matsci_crafting.dm"
+#include "code\modules\mining\matsci\matsci_crucible.dm"
 #include "code\modules\mining\matsci\matsci_effects.dm"
 #include "code\modules\mining\matsci\matsci_fabrication.dm"
 #include "code\modules\mining\matsci\matsci_generator.dm"
