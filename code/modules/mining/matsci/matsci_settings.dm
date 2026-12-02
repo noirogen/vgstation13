@@ -117,8 +117,6 @@ var/datum/matsci_settings/matsci_settings_datum
 	var/alloy_max_components = 0
 	/// Cap on an alloy's total parts, after reducing the ratio (4:6 is 2:3, 5 parts). 0 = no limit.
 	var/alloy_max_parts = 0
-	/// The alloy furnace shows up to this many mix slots as cards side by side; more become a list.
-	var/alloy_furnace_card_slots = 3
 	/// Alloyability weights a component's stats in an alloy's average. Every material's is 1 unless a trait changes it.
 	/// Crystalline lowers it by this fraction per point of strength, down to alloyability_floor.
 	var/crystalline_alloyability_loss = 0.25

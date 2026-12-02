@@ -113,7 +113,7 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 		list("label" = "Quality", "value" = quality),
 		list("label" = "Armor", "value" = armor),
 		list("label" = "Alloyability", "value" = alloyability),
-		list("label" = "Melts at", "value" = "[melt_temperature]K"),
+		list("label" = "Melts at", "value" = "[round(melt_temperature)]K"),
 	)
 
 /// A material's tier, stats, primaries and traits (with strength and the threshold, as a percentage, it needs to carry

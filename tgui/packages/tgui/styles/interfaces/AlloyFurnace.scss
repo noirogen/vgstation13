@@ -1,0 +1,11 @@
+// Parts and batches: a plain number box, no drag bar, number centred.
+.AlloyFurnace__number {
+  .NumberInput__barContainer {
+    display: none;
+  }
+
+  .NumberInput__content,
+  .NumberInput__input {
+    text-align: center;
+  }
+}

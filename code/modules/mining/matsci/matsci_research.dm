@@ -320,7 +320,7 @@
 			return
 		update_icon()
 		to_chat(user, "<span class='notice'>You load a sample of \the [loaded] into \the [src].</span>")
-		nanomanager.update_uis(src)
+		SStgui.update_uis(src)
 		return
 	if(istype(I, /obj/item/stack/sheet) || istype(I, /obj/item/stack/ore))
 		to_chat(user, "<span class='warning'>\The [src] only analyzes unfamiliar materials.</span>")
@@ -333,7 +333,7 @@
 		loaded = I
 		update_icon()
 		to_chat(user, "<span class='notice'>You load \the [I] into \the [src].</span>")
-		nanomanager.update_uis(src)
+		SStgui.update_uis(src)
 		return
 	return ..()
 
@@ -348,22 +348,29 @@
 /obj/machinery/matsci_analyzer/attack_hand(mob/user)
 	if(..())
 		return
-	ui_interact(user)
+	tgui_interact(user)
 
 /obj/machinery/matsci_analyzer/interact(mob/user)
-	ui_interact(user)
+	tgui_interact(user)
 
-/obj/machinery/matsci_analyzer/ui_interact(mob/user, ui_key = "main", var/datum/nanoui/ui = null, var/force_open = NANOUI_FOCUS)
+/obj/machinery/matsci_analyzer/tgui_interact(mob/user, datum/tgui/ui)
 	if(stat & (NOPOWER|BROKEN|FORCEDISABLE))
 		return
+	ui = SStgui.try_update_ui(user, src, ui)
+	if(!ui)
+		ui = new(user, src, "MaterialAnalyzer", name)
+		ui.open()
+		ui.set_autoupdate(TRUE) // For the progress bar
+
+/obj/machinery/matsci_analyzer/ui_data(mob/user)
 	var/list/data = list()
 	var/list/materials = loaded_materials()
-	data["has_sample"] = !!(loaded && materials.len)
+	data["loaded"] = !!(loaded && materials.len)
 	data["is_item"] = loaded_is_item()
 	data["scanning"] = scanning
 	if(loaded && materials.len)
 		data["icon"] = matsci_icon_base64(loaded.icon, loaded.icon_state, loaded.color)
-		data["scan_time"] = scan_time() / 10
+		data["scan_time"] = round(scan_time() / 10)
 		if(loaded_is_item())
 			data["name"] = capitalize(loaded.name)
 			var/all_known = TRUE
@@ -371,8 +378,7 @@
 			var/list/rows = list()
 			for(var/mat_id in composition)
 				var/datum/material/M = material_list[mat_id]
-				// Same details as the alloy furnace shows (null for an unresearched material)
-				var/list/details = M ? matsci_material_details(M) : null
+				var/list/details = M ? matsci_material_details(M) : null // Null if unresearched
 				if(!details)
 					all_known = FALSE
 				rows.Add(list(list(
@@ -399,27 +405,24 @@
 		else
 			var/datum/material/procgen/M = materials[1]
 			data["name"] = M.name
-			data["researched"] = M.researched
-			data["details"] = matsci_material_details(M) // Same details as the alloy furnace shows (null if unresearched)
+			data["details"] = matsci_material_details(M) // Null if unresearched
 	if(scanning)
-		data["progress"] = scan_duration ? clamp(round((world.time - scan_started) / scan_duration * 100), 0, 100) : 0
+		data["progress"] = scan_duration ? clamp((world.time - scan_started) / scan_duration, 0, 1) : 0
 		data["time_left"] = max(0, round((scan_started + scan_duration - world.time) / 10))
+	return data
 
-	ui = nanomanager.try_update_ui(user, src, ui_key, ui, data, force_open)
-	if(!ui)
-		ui = new(user, src, ui_key, "matsci_analyzer.tmpl", name, 480, 600)
-		ui.set_initial_data(data)
-		ui.open()
-	ui.set_auto_update(scanning) // Only the progress bar needs ticking
-
-/obj/machinery/matsci_analyzer/Topic(href, href_list)
-	if(..())
-		return 1
-	if(href_list["eject"] && !scanning)
-		eject()
-	else if(href_list["scan"] && loaded && !scanning)
-		start_scan(usr)
-	return 1
+/obj/machinery/matsci_analyzer/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
+	. = ..()
+	if(.)
+		return
+	switch(action)
+		if("eject")
+			if(!scanning)
+				eject()
+		if("scan")
+			if(loaded && !scanning)
+				start_scan(usr)
+	return TRUE
 
 /obj/machinery/matsci_analyzer/proc/start_scan(var/mob/user)
 	if(!length(loaded_materials()))
@@ -443,7 +446,7 @@
 	var/list/materials = loaded_materials()
 	if(!materials.len || (stat & (NOPOWER|BROKEN|FORCEDISABLE)))
 		visible_message("<span class='warning'>\The [src] buzzes: the analysis was interrupted.</span>")
-		nanomanager.update_uis(src)
+		SStgui.update_uis(src)
 		return
 	var/obj/item/analyzed = loaded
 	var/is_item = loaded_is_item()
@@ -454,7 +457,7 @@
 	if(is_item)
 		new /obj/item/weapon/paper/matsci_item_report(get_turf(src), analyzed)
 		visible_message("<span class='notice'>\The [src] prints an analysis of \the [analyzed].</span>")
-	nanomanager.update_uis(src)
+	SStgui.update_uis(src)
 
 /obj/machinery/matsci_analyzer/crowbarDestroy(mob/user, obj/item/tool/crowbar/I)
 	if(scanning)
