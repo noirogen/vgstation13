@@ -280,6 +280,26 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 		return "There's already a material called that."
 	return null
 
+/// Asks user to name a new alloy. Returns the name, "" to generate one, or null if they cancelled.
+/proc/matsci_ask_alloy_name(var/mob/user)
+	var/choice = tgui_alert(user, "This is a new alloy.", "New alloy", list("Name it", "Random name", "Cancel"))
+	if(choice == "Random name")
+		return ""
+	if(choice != "Name it")
+		return null
+	var/datum/matsci_settings/S = matsci_settings()
+	var/default_text = ""
+	while(TRUE)
+		var/text = tgui_input_text(user, "Name ([S.alloy_name_min_length]-[S.alloy_name_max_length] letters):", "New alloy", default_text, S.alloy_name_max_length, FALSE, FALSE)
+		if(isnull(text))
+			return null
+		var/cleaned = matsci_clean_alloy_name(text)
+		var/error = matsci_alloy_name_error(cleaned)
+		if(!error)
+			return cleaned
+		to_chat(user, "<span class='warning'>[error]</span>")
+		default_text = cleaned
+
 // ---------------- Making alloys ----------------
 
 /**

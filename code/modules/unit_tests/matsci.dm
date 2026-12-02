@@ -1022,6 +1022,72 @@
 	assert_eq(copy.alloyability, A.alloyability)
 	assert_eq(copy.trait_thresholds["toxic"], A.trait_thresholds["toxic"])
 
+/datum/unit_test/matsci/crucible/start()
+	var/datum/matsci_settings/S = matsci_settings()
+	var/turf/T = run_loc_bottom_left
+	var/datum/material/procgen/P1 = matsci_generate_material(1, list(MAT_IRON), list())
+	var/datum/material/procgen/P2 = matsci_generate_material(1, list(MAT_GOLD), list())
+	var/hardest = max(P1.melt_temperature, P2.melt_temperature)
+	var/obj/item/weapon/matsci_crucible/C = new(T)
+
+	// Sheets go in by material, up to its capacity; tipping it out gives them back
+	C.add_sheets(new /obj/item/stack/sheet/mineral/procgen(null, 4, P1.id), null)
+	C.add_sheets(new /obj/item/stack/sheet/mineral/procgen(null, 6, P2.id), null)
+	assert_eq(C.parts[P1.id], 4)
+	assert_eq(C.parts[P2.id], 6)
+	var/obj/item/stack/sheet/mineral/procgen/lots = new(null, S.crucible_capacity, P1.id)
+	C.add_sheets(lots, null)
+	assert_eq(C.total_sheets(), S.crucible_capacity)
+	assert_eq(lots.amount, 10)
+	qdel(lots)
+	C.pour_out()
+	assert_eq(C.total_sheets(), 0)
+	var/poured = 0
+	for(var/obj/item/stack/sheet/mineral/procgen/sheet in T)
+		poured += sheet.amount
+		qdel(sheet)
+	assert_eq(poured, S.crucible_capacity)
+
+	// It melts only once it's hotter than its hardest material
+	C.add_sheets(new /obj/item/stack/sheet/mineral/procgen(null, 4, P1.id), null)
+	C.add_sheets(new /obj/item/stack/sheet/mineral/procgen(null, 6, P2.id), null)
+	var/obj/structure/forge/F = new(T)
+	F.status = TRUE
+	F.current_temp = hardest - 50
+	for(var/i in 1 to 60)
+		C.attempt_heating(F, null)
+	if(C.melted)
+		fail("The crucible melted in a forge colder than its hardest material")
+	F.current_temp = TEMPERATURE_PLASMA
+	for(var/i in 1 to 60)
+		C.attempt_heating(F, null)
+	if(!C.melted)
+		fail("The crucible didn't melt in a plasma-fired forge")
+	var/obj/item/stack/sheet/mineral/procgen/extra = new(null, 1, P1.id)
+	if(C.add_sheets(extra, null))
+		fail("Sheets went into a crucible that had already melted")
+	qdel(extra)
+	qdel(F)
+
+	// It cools once out of the forge, then breaks out one sheet of alloy per sheet in
+	if(C.cool_enough())
+		fail("The crucible was cool straight out of the forge")
+	for(var/i in 1 to 200)
+		C.process()
+	if(!C.cool_enough())
+		fail("The crucible didn't cool down")
+	var/datum/material/procgen/alloy/A = matsci_make_alloy(matsci_test_recipe(P1.id, 2, P2.id, 3)) // Known, so no naming
+	C.break_out(null)
+	if(C.parts.len || C.melted)
+		fail("The crucible wasn't emptied by breaking the alloy out")
+	var/made = 0
+	for(var/obj/item/stack/sheet/mineral/procgen/sheet in T)
+		if(sheet.get_stack_material_id() == A.id)
+			made += sheet.amount
+		qdel(sheet)
+	assert_eq(made, 10)
+	qdel(C)
+
 /// Builds a recipe (material ID -> parts) from ID, parts pairs. list() can't take variable keys.
 /proc/matsci_test_recipe(...)
 	. = list()

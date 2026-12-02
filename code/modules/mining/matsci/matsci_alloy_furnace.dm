@@ -276,33 +276,13 @@
 	playsound(src, 'sound/machines/twobeep.ogg', 50, 1)
 	visible_message("<span class='notice'>\The [src] prints a report on [lowertext(A.name)].</span>")
 
-/// Asks user to name a new alloy. Returns the name, "" to generate one, or null if they cancelled.
-/obj/machinery/matsci_alloy_furnace/proc/ask_alloy_name(var/mob/user)
-	var/choice = tgui_alert(user, "This is a new alloy.", "New alloy", list("Name it", "Random name", "Cancel"))
-	if(choice == "Random name")
-		return ""
-	if(choice != "Name it")
-		return null
-	var/datum/matsci_settings/S = matsci_settings()
-	var/default_text = ""
-	while(TRUE)
-		var/text = tgui_input_text(user, "Name ([S.alloy_name_min_length]-[S.alloy_name_max_length] letters):", "New alloy", default_text, S.alloy_name_max_length, FALSE, FALSE)
-		if(isnull(text))
-			return null
-		var/cleaned = matsci_clean_alloy_name(text)
-		var/error = matsci_alloy_name_error(cleaned)
-		if(!error)
-			return cleaned
-		to_chat(user, "<span class='warning'>[error]</span>")
-		default_text = cleaned
-
 /obj/machinery/matsci_alloy_furnace/proc/start_alloying(var/mob/user)
 	if(working || matsci_alloy_recipe_error(mix) || !max_batches())
 		return
 	var/list/recipe = mix.Copy()
 	var/datum/material/procgen/alloy/A = matsci_find_alloy(recipe)
 	if(!A)
-		var/new_name = ask_alloy_name(user)
+		var/new_name = matsci_ask_alloy_name(user)
 		if(isnull(new_name))
 			return
 		// Things may have changed while they were typing

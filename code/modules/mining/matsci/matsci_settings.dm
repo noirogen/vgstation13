@@ -149,6 +149,14 @@ var/datum/matsci_settings/matsci_settings_datum
 	var/list/alloy_tier_time_mult = list(1, 1.25, 1.5, 2)
 	/// Alloy furnace storage: sheets per matter bin, times the bin's rating.
 	var/alloy_storage_per_bin = 50
+	/// Crucible (alloying in a forge): sheets it holds.
+	var/crucible_capacity = 50
+	/// Each forge tick (2 seconds) it closes this much of the gap to the forge's heat, and once out loses this much of
+	/// the gap to room temperature (quenching it in water cools it at once).
+	var/crucible_heat_rate = 0.15
+	var/crucible_cool_rate = 0.1
+	/// The alloy can be broken out once the crucible is below this temperature (K).
+	var/crucible_cool_temperature = 400
 	/// Sheet sprite the alloy furnace previews a new alloy's colour on (its real sprite is picked when it's first made).
 	var/alloy_preview_sheet = "sheet-silver"
 
