@@ -255,6 +255,90 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 /proc/matsci_find_alloy(var/list/parts)
 	return matsci_alloys_by_key[matsci_alloy_key(matsci_reduce_ratio(parts))]
 
+// ---------------- Standard alloys ----------------
+// The ore processor's alloys (plasteel, reinforced glass...). A mix of base materials in one of its recipes' ratios makes
+// that instead of a procgen alloy, at the ore processor's yield: making them any cheaper would let you duplicate the
+// materials by recycling the sheets.
+
+/datum/matsci_standard_alloy
+	var/name
+	/// The sheet type it makes.
+	var/yieldtype
+	/// Material ID -> sheets, in lowest terms.
+	var/list/parts
+	/// Sheets made from one set of parts.
+	var/yield
+
+var/list/datum/matsci_standard_alloy/matsci_standard_alloys
+
+/// Every smelting recipe of two or more materials that makes sheets, in sheets rather than cm3.
+/proc/matsci_get_standard_alloys()
+	if(matsci_standard_alloys)
+		return matsci_standard_alloys
+	if(!material_list)
+		initialize_materials()
+	matsci_standard_alloys = list()
+	for(var/recipe_type in typesof(/datum/smelting_recipe) - /datum/smelting_recipe)
+		var/datum/smelting_recipe/R = new recipe_type
+		if(R.ingredients.len < 2 || !ispath(R.yieldtype, /obj/item/stack/sheet))
+			continue
+		// The recipe makes one sheet; scale it up until every ingredient is a whole number of sheets
+		var/list/sheets = list()
+		for(var/mat_id in R.ingredients)
+			var/datum/material/M = material_list[mat_id]
+			if(!M || !M.cc_per_sheet)
+				sheets = null
+				break
+			sheets[mat_id] = R.ingredients[mat_id] / M.cc_per_sheet
+		if(!sheets)
+			continue
+		var/scale = 0
+		for(var/k in 1 to 12)
+			var/whole = TRUE
+			for(var/mat_id in sheets)
+				if(abs(sheets[mat_id] * k - round(sheets[mat_id] * k)) > 0.001)
+					whole = FALSE
+					break
+			if(whole)
+				scale = k
+				break
+		if(!scale)
+			continue
+		var/datum/matsci_standard_alloy/A = new
+		A.name = R.name
+		A.yieldtype = R.yieldtype
+		A.parts = list()
+		var/divisor = scale
+		for(var/mat_id in sheets)
+			A.parts[mat_id] = round(sheets[mat_id] * scale)
+			divisor = Gcd(divisor, A.parts[mat_id])
+		for(var/mat_id in A.parts)
+			A.parts[mat_id] /= divisor
+		A.yield = scale / divisor
+		matsci_standard_alloys += A
+	return matsci_standard_alloys
+
+/// The standard alloy these parts (material ID -> parts) make, or null.
+/proc/matsci_find_standard_alloy(var/list/parts)
+	var/list/reduced = matsci_reduce_ratio(parts)
+	for(var/datum/matsci_standard_alloy/A in matsci_get_standard_alloys())
+		if(A.parts.len != reduced.len)
+			continue
+		var/match = TRUE
+		for(var/mat_id in reduced)
+			if(A.parts[mat_id] != reduced[mat_id])
+				match = FALSE
+				break
+		if(match)
+			return A
+	return null
+
+/// Sheets of the standard alloy a mix of its materials (material ID -> parts, in its ratio) makes.
+/datum/matsci_standard_alloy/proc/sheets_from(var/list/mix)
+	for(var/mat_id in mix)
+		return yield * mix[mat_id] / parts[mat_id]
+	return 0
+
 // ---------------- Names ----------------
 
 /// Tidies a player-entered alloy name: trimmed, single spaces, first letter capitalised.
@@ -399,7 +483,7 @@ var/list/datum/material/procgen/alloy/matsci_alloys_by_key = list()
 	)
 
 /proc/matsci_make_alloy(var/list/parts, var/name)
-	if(matsci_alloy_recipe_error(parts))
+	if(matsci_alloy_recipe_error(parts) || matsci_find_standard_alloy(parts))
 		return null
 	var/datum/material/procgen/alloy/existing = matsci_find_alloy(parts)
 	if(existing)

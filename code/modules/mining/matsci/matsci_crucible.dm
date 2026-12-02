@@ -1,6 +1,7 @@
 // The crucible: alloying without the alloy furnace. Fill it with sheets of two or more materials (the sheet counts are the
 // ratio) and put it in a lit forge. Once it's hotter than the highest melting point in it, the sheets melt together. Take
 // it out, let it cool (or quench it in water), then use it in hand to break out the alloy: one sheet out for each sheet in.
+// Base materials in one of the ore processor's ratios make its alloy instead (plasteel...), at its yield.
 // The only limit is the forge's heat: wood, logs and plasma each reach a different temperature.
 
 /obj/item/weapon/matsci_crucible
@@ -79,6 +80,9 @@
 	if(error)
 		to_chat(user, "<span class='warning'>[error]</span>")
 		return
+	var/datum/matsci_standard_alloy/standard = matsci_find_standard_alloy(parts)
+	if(standard)
+		to_chat(user, "<span class='info'>It'll make [standard.sheets_from(parts)] sheet\s of [lowertext(standard.name)].</span>")
 	var/datum/material/hardest = hardest_material()
 	if(hardest)
 		to_chat(user, "<span class='info'>It needs to get hotter than [round(hardest.melt_temperature)]K to melt the [lowertext(hardest.processed_name)].</span>")
@@ -143,6 +147,11 @@
 /// Knocks the alloy out of a melted, cooled crucible, naming it first if it's a new one.
 /obj/item/weapon/matsci_crucible/proc/break_out(mob/user)
 	var/list/recipe = parts.Copy()
+	var/datum/matsci_standard_alloy/standard = matsci_find_standard_alloy(recipe)
+	if(standard)
+		var/made = standard.sheets_from(recipe)
+		knock_out(user, drop_stack(standard.yieldtype, get_turf(src), made), made, lowertext(standard.name))
+		return
 	var/datum/material/procgen/alloy/A = matsci_find_alloy(recipe)
 	if(!A)
 		var/new_name = matsci_ask_alloy_name(user)
@@ -162,12 +171,15 @@
 				return
 			log_game("[key_name(user)] made a new alloy in a crucible, [A.name] ([A.id]): [A.recipe_text()].")
 			to_chat(user, "<span class='notice'>You've made a new alloy: [A.name].</span>")
-	var/obj/item/stack/sheet/sheets = A.spawn_sheets(get_turf(src), total_sheets())
+	knock_out(user, A.spawn_sheets(get_turf(src), total_sheets()), total_sheets(), lowertext(A.name))
+
+/// Empties it after the alloy's come out, handing the user the sheets.
+/obj/item/weapon/matsci_crucible/proc/knock_out(mob/user, var/obj/item/stack/sheet/sheets, var/amount, var/alloy_name)
 	parts = list()
 	melted = FALSE
 	update_icon()
 	playsound(src, 'sound/items/hammer_strike.ogg', 50, 1)
-	to_chat(user, "<span class='notice'>You knock [sheets ? sheets.amount : "the"] sheet\s of [lowertext(A.name)] out of \the [src].</span>")
+	to_chat(user, "<span class='notice'>You knock [amount] sheet\s of [alloy_name] out of \the [src].</span>")
 	if(sheets && user)
 		user.put_in_hands(sheets)
 

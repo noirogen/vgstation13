@@ -1103,6 +1103,57 @@
 	assert_eq(made, 10)
 	qdel(C)
 
+/datum/unit_test/matsci/standard_alloys/start()
+	// The ore processor's alloys, in sheets, at its yield
+	var/datum/matsci_standard_alloy/plasteel = matsci_find_standard_alloy(matsci_test_recipe(MAT_IRON, 2, MAT_PLASMA, 2))
+	if(!plasteel || plasteel.yieldtype != /obj/item/stack/sheet/plasteel)
+		fail("Iron and plasma 1:1 isn't plasteel")
+	else
+		assert_eq(plasteel.sheets_from(matsci_test_recipe(MAT_IRON, 2, MAT_PLASMA, 2)), 2)
+	var/datum/matsci_standard_alloy/rglass = matsci_find_standard_alloy(matsci_test_recipe(MAT_GLASS, 4, MAT_IRON, 2))
+	if(!rglass || rglass.yieldtype != /obj/item/stack/sheet/glass/rglass)
+		fail("Glass and iron 2:1 isn't reinforced glass")
+	else
+		assert_eq(rglass.sheets_from(matsci_test_recipe(MAT_GLASS, 4, MAT_IRON, 2)), 4)
+
+	// Other ratios still make procgen alloys, and none can take a standard alloy's ratio
+	if(matsci_find_standard_alloy(matsci_test_recipe(MAT_IRON, 2, MAT_PLASMA, 1)))
+		fail("Iron and plasma 2:1 matched a standard alloy")
+	if(matsci_make_alloy(matsci_test_recipe(MAT_IRON, 1, MAT_PLASMA, 1)))
+		fail("A procgen alloy was made in plasteel's ratio")
+
+	// Recycling the sheets never gives back more than went in
+	for(var/datum/matsci_standard_alloy/A in matsci_get_standard_alloys())
+		var/obj/item/stack/sheet/sheet = new A.yieldtype(null)
+		for(var/mat_id in A.parts)
+			var/datum/material/M = material_list[mat_id]
+			if(sheet.materials && sheet.materials.getAmount(mat_id) * A.yield > A.parts[mat_id] * M.cc_per_sheet)
+				fail("[A.name] gives back more [mat_id] than goes into it")
+		qdel(sheet)
+
+	// The crucible makes them too
+	var/turf/T = run_loc_bottom_left
+	var/obj/item/weapon/matsci_crucible/C = new(T)
+	C.add_sheets(new /obj/item/stack/sheet/metal(null, 3), null)
+	C.add_sheets(new /obj/item/stack/sheet/mineral/plasma(null, 3), null)
+	var/obj/structure/forge/F = new(T)
+	F.status = TRUE
+	F.current_temp = TEMPERATURE_PLASMA
+	for(var/i in 1 to 60)
+		C.attempt_heating(F, null)
+	qdel(F)
+	if(!C.melted)
+		fail("Iron and plasma didn't melt in a plasma-fired forge")
+	for(var/i in 1 to 200)
+		C.process()
+	C.break_out(null)
+	var/made = 0
+	for(var/obj/item/stack/sheet/plasteel/sheet in T)
+		made += sheet.amount
+		qdel(sheet)
+	assert_eq(made, 3)
+	qdel(C)
+
 /// Builds a recipe (material ID -> parts) from ID, parts pairs. list() can't take variable keys.
 /proc/matsci_test_recipe(...)
 	. = list()

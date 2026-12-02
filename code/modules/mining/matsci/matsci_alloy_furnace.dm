@@ -2,6 +2,7 @@
 // melts them into alloy sheets, one sheet out for each sheet in. Uses power and time (more with tier, less with better
 // micro lasers). A recipe that hasn't been made before makes a new alloy, which the player names (or has a name
 // generated for). Alloys can't go in unless realloying is on. See matsci_alloys.dm for what the alloy turns out like.
+// Base materials in one of the ore processor's ratios make its alloy instead (plasteel...), at its yield.
 
 /obj/machinery/matsci_alloy_furnace
 	name = "alloy furnace"
@@ -206,15 +207,24 @@
 			for(var/mat_id in reduced)
 				ratio += "[reduced[mat_id]]"
 			result["ratio"] = jointext(ratio, ":")
-			result["sheets_per_batch"] = matsci_total_parts(mix)
-			var/datum/material/procgen/alloy/A = matsci_find_alloy(mix)
-			if(A)
-				result["name"] = A.name
-				result["icon"] = matsci_sheet_icon_base64(A)
-				result["color"] = A.color
-				result["details"] = matsci_material_details(A)
+			var/datum/material/procgen/alloy/A
+			var/datum/matsci_standard_alloy/standard = matsci_find_standard_alloy(mix)
+			if(standard)
+				var/obj/item/stack/sheet/sheet_type = standard.yieldtype
+				result["standard"] = TRUE
+				result["name"] = standard.name
+				result["icon"] = matsci_icon_base64(initial(sheet_type.icon), initial(sheet_type.icon_state))
+				result["sheets_per_batch"] = standard.sheets_from(mix)
 			else
-				result["details"] = matsci_alloy_preview_details(mix)
+				result["sheets_per_batch"] = matsci_total_parts(mix)
+				A = matsci_find_alloy(mix)
+				if(A)
+					result["name"] = A.name
+					result["icon"] = matsci_sheet_icon_base64(A)
+					result["color"] = A.color
+					result["details"] = matsci_material_details(A)
+				else
+					result["details"] = matsci_alloy_preview_details(mix)
 			var/possible = max_batches()
 			if(!working)
 				batches = clamp(batches, 1, max(1, possible))
@@ -264,7 +274,7 @@
 		if("max_batches")
 			batches = max(1, max_batches())
 		if("print")
-			var/datum/material/procgen/alloy/A = matsci_find_alloy(mix)
+			var/datum/material/procgen/alloy/A = matsci_find_standard_alloy(mix) ? null : matsci_find_alloy(mix)
 			if(A && A.researched)
 				print_report(A)
 		if("start")
@@ -280,8 +290,9 @@
 	if(working || matsci_alloy_recipe_error(mix) || !max_batches())
 		return
 	var/list/recipe = mix.Copy()
-	var/datum/material/procgen/alloy/A = matsci_find_alloy(recipe)
-	if(!A)
+	var/datum/matsci_standard_alloy/standard = matsci_find_standard_alloy(recipe)
+	var/datum/material/procgen/alloy/A = standard ? null : matsci_find_alloy(recipe)
+	if(!A && !standard)
 		var/new_name = matsci_ask_alloy_name(user)
 		if(isnull(new_name))
 			return
@@ -308,7 +319,7 @@
 	use_power = MACHINE_POWER_USE_ACTIVE
 	visible_message("<span class='notice'>\The [src] starts melting down [english_list(mix_names())].</span>")
 	spawn()
-		run_batches(A)
+		run_batches(A, standard)
 
 /obj/machinery/matsci_alloy_furnace/proc/mix_names()
 	. = list()
@@ -316,7 +327,8 @@
 		var/datum/material/M = material_list[mat_id]
 		. += M ? lowertext(M.processed_name) : mat_id
 
-/obj/machinery/matsci_alloy_furnace/proc/run_batches(var/datum/material/procgen/alloy/A)
+/// Makes batches of A, or of standard if it's a standard alloy.
+/obj/machinery/matsci_alloy_furnace/proc/run_batches(var/datum/material/procgen/alloy/A, var/datum/matsci_standard_alloy/standard)
 	while(batches_left > 0 && !gcDestroyed)
 		batch_started = world.time
 		batch_duration = batch_time(A)
@@ -331,7 +343,10 @@
 			stored[mat_id] -= mix[mat_id]
 			if(stored[mat_id] <= 0)
 				stored -= mat_id
-		A.spawn_sheets(get_turf(src), matsci_total_parts(mix))
+		if(standard)
+			drop_stack(standard.yieldtype, get_turf(src), standard.sheets_from(mix))
+		else
+			A.spawn_sheets(get_turf(src), matsci_total_parts(mix))
 		batches_left--
 		SStgui.update_uis(src)
 	working = FALSE

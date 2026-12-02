@@ -45,6 +45,7 @@ type Result = {
   icon: string;
   error?: string;
   name?: string;
+  standard?: boolean; // One of the ore processor's alloys: no details or colour of its own
   ratio?: string;
   sheets_per_batch?: number;
   details?: MatsciDetails | null;
@@ -539,9 +540,11 @@ const Result = () => {
       <Stack>
         <Stack.Item>
           <Sprite icon={result.icon} size={64} />
-          <Box textAlign="center">
-            <ColorBox color={result.color} />
-          </Box>
+          {!result.standard && (
+            <Box textAlign="center">
+              <ColorBox color={result.color} />
+            </Box>
+          )}
         </Stack.Item>
         <Stack.Item grow>
           {result.error ? (
@@ -553,12 +556,16 @@ const Result = () => {
                   {result.ratio}
                 </LabeledList.Item>
                 <LabeledList.Item label="Per batch">
-                  {result.sheets_per_batch} sheets, {result.batch_time}s
+                  {result.sheets_per_batch}{' '}
+                  {result.sheets_per_batch === 1 ? 'sheet' : 'sheets'},{' '}
+                  {result.batch_time}s
                 </LabeledList.Item>
               </LabeledList>
-              <Box mt={0.5}>
-                <MaterialDetails details={result.details} />
-              </Box>
+              {!result.standard && (
+                <Box mt={0.5}>
+                  <MaterialDetails details={result.details} />
+                </Box>
+              )}
             </>
           )}
         </Stack.Item>
