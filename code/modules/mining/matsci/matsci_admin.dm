@@ -8,13 +8,13 @@
 
 // ---------------- Sprites for the material table ----------------
 
-/// An icon state from minerals.dmi tinted with a colour, as an inline image (cached; the panel redraws often).
-/proc/matsci_admin_icon(var/state, var/color)
-	return "<img src='data:image/png;base64,[matsci_icon_base64('icons/obj/matsci/minerals.dmi', state, color)]' title='[state]' style='width:32px;height:32px;-ms-interpolation-mode:nearest-neighbor;image-rendering:pixelated'>"
+/// An icon state tinted with a colour, as an inline image (cached; the panel redraws often).
+/proc/matsci_admin_icon(var/icon_file, var/state, var/color)
+	return "<img src='data:image/png;base64,[matsci_icon_base64(icon_file, state, color)]' title='[state]' style='width:32px;height:32px;-ms-interpolation-mode:nearest-neighbor;image-rendering:pixelated'>"
 
 /// The material's rock overlay, ore and sheet, tinted.
 /proc/matsci_admin_sprites(var/datum/material/procgen/M)
-	return "[matsci_admin_icon(M.overlay_state, M.color)][matsci_admin_icon(M.ore_state, M.color)][matsci_admin_icon(M.sheet_state, M.color)]"
+	return "[matsci_admin_icon('icons/turf/matsci/mine_overlays.dmi', M.overlay_state, M.color)][matsci_admin_icon('icons/obj/matsci/ores.dmi', M.ore_state, M.color)][matsci_admin_icon('icons/obj/matsci/sheets.dmi', M.sheet_state, M.color)]"
 
 /// The table of the round's materials. With panel, adds a column of action links.
 /proc/matsci_materials_table(var/datum/matsci_panel/panel)

@@ -196,7 +196,7 @@
 	var/list/result = null
 	if(mix.len)
 		result = list("color" = matsci_alloy_color(mix))
-		result["icon"] = matsci_icon_base64('icons/obj/matsci/minerals.dmi', S.alloy_preview_sheet, result["color"])
+		result["icon"] = matsci_icon_base64('icons/obj/matsci/sheets.dmi', S.alloy_preview_sheet, result["color"])
 		var/error = matsci_alloy_recipe_error(mix)
 		if(error)
 			result["error"] = error

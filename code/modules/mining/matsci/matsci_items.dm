@@ -62,7 +62,7 @@
 
 /obj/item/stack/ore/procgen
 	name = "\improper strange ore"
-	icon = 'icons/obj/matsci/minerals.dmi'
+	icon = 'icons/obj/matsci/ores.dmi'
 	icon_state = "ore-silver"
 	origin_tech = Tc_MATERIALS + "=3"
 	var/mat_id
@@ -131,7 +131,7 @@
 /obj/item/stack/sheet/mineral/procgen
 	name = "strange sheets"
 	singular_name = "strange sheet"
-	icon = 'icons/obj/matsci/minerals.dmi'
+	icon = 'icons/obj/matsci/sheets.dmi'
 	icon_state = "sheet-silver"
 	force = 5.0
 	throwforce = 5

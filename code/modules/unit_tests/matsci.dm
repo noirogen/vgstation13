@@ -41,11 +41,21 @@
 		seen[key] = TRUE
 
 /datum/unit_test/matsci/sprites/start()
-	var/icon_file = 'icons/obj/matsci/minerals.dmi'
+	var/ore_file = 'icons/obj/matsci/ores.dmi'
+	var/sheet_file = 'icons/obj/matsci/sheets.dmi'
+	var/overlay_file = 'icons/turf/matsci/mine_overlays.dmi'
+	var/wall_file = 'icons/turf/matsci/walls.dmi'
 	var/datum/matsci_settings/S = matsci_settings()
-	for(var/state in S.ore_sprites + S.sheet_sprites + S.overlay_sprites + S.embed_fallback)
-		if(!has_icon(icon_file, state))
-			fail("[icon_file] has no state [state]")
+	var/list/expected = list()
+	for(var/state in S.ore_sprites)
+		expected[state] = ore_file
+	for(var/state in S.sheet_sprites)
+		expected[state] = sheet_file
+	for(var/state in S.overlay_sprites + S.embed_fallback)
+		expected[state] = overlay_file
+	for(var/state in expected)
+		if(!has_icon(expected[state], state))
+			fail("[expected[state]] has no state [state]")
 	// Every sheet sprite has a wall sprite set, and every set has its smoothing and false wall states
 	for(var/sheet_state in S.sheet_sprites)
 		if(!S.wall_sprites[sheet_state])
@@ -55,16 +65,21 @@
 		wall_sets |= S.wall_sprites[sheet_state]
 	for(var/wall_set in wall_sets)
 		for(var/junction in 0 to 15)
-			if(!has_icon(icon_file, "[wall_set][junction]"))
-				fail("[icon_file] has no state [wall_set][junction]")
+			if(!has_icon(wall_file, "[wall_set][junction]"))
+				fail("[wall_file] has no state [wall_set][junction]")
 		for(var/suffix in list("fwall_open", "fwall_opening", "fwall_closing"))
-			if(!has_icon(icon_file, "[wall_set][suffix]"))
-				fail("[icon_file] has no state [wall_set][suffix]")
+			if(!has_icon(wall_file, "[wall_set][suffix]"))
+				fail("[wall_file] has no state [wall_set][suffix]")
 	for(var/i in 1 to 10)
 		var/datum/material/procgen/M = matsci_generate_material(rand(1, 4))
-		for(var/state in list(M.ore_state, M.sheet_state, M.overlay_state, M.embed_state))
-			if(!has_icon(icon_file, state))
-				fail("[M.name] got sprite state [state], which [icon_file] doesn't have")
+		var/list/picked = list()
+		picked[M.ore_state] = ore_file
+		picked[M.sheet_state] = sheet_file
+		picked[M.overlay_state] = overlay_file
+		picked[M.embed_state] = overlay_file
+		for(var/state in picked)
+			if(!has_icon(picked[state], state))
+				fail("[M.name] got sprite state [state], which [picked[state]] doesn't have")
 		if(!(M.ore_state in S.ore_sprites) || !(M.sheet_state in S.sheet_sprites) || !(M.overlay_state in S.overlay_sprites))
 			fail("[M.name] got sprites from outside the settings lists: [M.ore_state], [M.sheet_state], [M.overlay_state]")
 	// Sprites of the material's shape are favoured: with a huge weight, a crystalline material only gets crystal sprites
@@ -79,10 +94,10 @@
 			break
 	S.sprite_shape_weight = old_weight
 
-	// The scanner shows procgen deposits from the matsci icon file, with that file's states
+	// The scanner shows procgen deposits from the matsci overlay file, with that file's states
 	var/datum/material/procgen/D = matsci_generate_material(1)
 	var/mineral/procgen/deposit = new(D, 0)
-	assert_eq(deposit.get_scan_icon(), icon_file)
+	assert_eq(deposit.get_scan_icon(), overlay_file)
 	assert_eq(deposit.get_scan_state(), D.overlay_state)
 	assert_eq(deposit.get_scan_state(TRUE), D.embed_state)
 

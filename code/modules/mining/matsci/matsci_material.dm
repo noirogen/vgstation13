@@ -55,7 +55,7 @@ var/matsci_material_counter = 0
 	/// Materials can only be renamed once.
 	var/renamed = FALSE
 
-	/// Sprite shape and icon states in icons/obj/matsci/minerals.dmi, picked at generation (matsci_pick_sprites()).
+	/// Sprite shape and icon states (ores.dmi, sheets.dmi and mine_overlays.dmi), picked at generation (matsci_pick_sprites()).
 	var/sprite_shape
 	var/ore_state = "ore-silver"
 	var/sheet_state = "sheet-silver"
@@ -184,11 +184,11 @@ var/list/matsci_icon_base64_cache = list()
 		matsci_icon_base64_cache[key] = icon2base64(I)
 	return matsci_icon_base64_cache[key]
 
-/// Base64 sheet sprite of any material: procgen ones from minerals.dmi, base ones from their sheet type. Null if none.
+/// Base64 sheet sprite of any material: procgen ones from sheets.dmi, base ones from their sheet type. Null if none.
 /proc/matsci_sheet_icon_base64(var/datum/material/M)
 	if(istype(M, /datum/material/procgen))
 		var/datum/material/procgen/P = M
-		return matsci_icon_base64('icons/obj/matsci/minerals.dmi', P.sheet_state, P.color)
+		return matsci_icon_base64('icons/obj/matsci/sheets.dmi', P.sheet_state, P.color)
 	if(M && M.sheettype)
 		var/obj/item/stack/sheet/sheet_type = M.sheettype
 		return matsci_icon_base64(initial(sheet_type.icon), initial(sheet_type.icon_state))

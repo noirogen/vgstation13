@@ -121,7 +121,7 @@
 		return
 	name = "material report ([lowertext(M.name)])"
 	origin_tech = M.report_origin_tech()
-	var/icon/sample = icon('icons/obj/matsci/minerals.dmi', M.sheet_state)
+	var/icon/sample = icon('icons/obj/matsci/sheets.dmi', M.sheet_state)
 	if(M.color)
 		sample.Blend(M.color, ICON_MULTIPLY)
 	info = "<center><b>MATERIAL ANALYSIS: [uppertext(M.name)]</b><br>[bicon(sample)]</center><hr>[M.report_text()]<hr>"

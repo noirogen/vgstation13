@@ -35,13 +35,13 @@
 
 /mineral/procgen/get_overlay_image()
 	var/datum/material/procgen/M = get_material()
-	var/image/I = image('icons/obj/matsci/minerals.dmi', M ? M.overlay_state : "overlay-silver")
+	var/image/I = image('icons/turf/matsci/mine_overlays.dmi', M ? M.overlay_state : "overlay-silver")
 	if(M)
 		I.color = M.color
 	return I
 
 /mineral/procgen/get_scan_icon()
-	return get_material() ? 'icons/obj/matsci/minerals.dmi' : ..()
+	return get_material() ? 'icons/turf/matsci/mine_overlays.dmi' : ..()
 
 /mineral/procgen/get_scan_state(var/embedded = FALSE)
 	var/datum/material/procgen/M = get_material()

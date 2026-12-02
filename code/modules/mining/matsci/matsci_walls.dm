@@ -2,7 +2,7 @@
 // look like (wall_sprites in the settings), tinted with the material colour, and only smooth with procgen walls and false
 // walls of the same material.
 
-/// A material's wall sprite set: a prefix of states in minerals.dmi.
+/// A material's wall sprite set: a prefix of states in icons/turf/matsci/walls.dmi.
 /proc/matsci_wall_sprite(var/datum/material/procgen/M)
 	var/datum/matsci_settings/S = matsci_settings()
 	return (M && S.wall_sprites[M.sheet_state]) || S.wall_sprite_fallback
@@ -25,7 +25,7 @@
 /turf/simulated/wall/mineral/procgen
 	name = "strange wall"
 	desc = "A wall with plating of an unusual material."
-	icon = 'icons/obj/matsci/minerals.dmi'
+	icon = 'icons/turf/matsci/walls.dmi'
 	icon_state = "wall-silver0"
 	walltype = "wall-silver" // Sprite set; behaviour keyed on walltype ("diamond") doesn't apply
 	mineral = "procgen"
@@ -83,7 +83,7 @@
 /obj/structure/falsewall/procgen
 	name = "strange wall"
 	desc = "A wall with plating of an unusual material."
-	icon = 'icons/obj/matsci/minerals.dmi'
+	icon = 'icons/turf/matsci/walls.dmi'
 	icon_state = "wall-silver0"
 	mineral = "wall-silver" // Sprite set; the material is material_type
 

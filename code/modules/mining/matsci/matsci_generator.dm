@@ -257,7 +257,7 @@ var/list/matsci_used_names
 	if(length(S.overlay_sprites))
 		M.overlay_state = matsci_pick_sprite(S.overlay_sprites, M.sprite_shape)
 	var/embed = replacetext(M.overlay_state, "overlay-", "embed-")
-	M.embed_state = has_icon('icons/obj/matsci/minerals.dmi', embed) ? embed : S.embed_fallback
+	M.embed_state = has_icon('icons/turf/matsci/mine_overlays.dmi', embed) ? embed : S.embed_fallback
 
 // ---------------- Names ----------------
 

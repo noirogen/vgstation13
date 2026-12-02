@@ -265,7 +265,8 @@ var/datum/matsci_settings/matsci_settings_datum
 	var/list/trait_value_by_tier = list(0.5, 1, 3, 6)
 
 	// ---------------- Sprites ----------------
-	/// Greyscale mineral sprites in icons/obj/matsci/minerals.dmi (tinted with the material's colour), as state -> shape.
+	/// Greyscale mineral sprites (tinted with the material's colour), as state -> shape: ores in icons/obj/matsci/ores.dmi,
+	/// sheets in icons/obj/matsci/sheets.dmi, rock overlays and their "embed-" states in icons/turf/matsci/mine_overlays.dmi.
 	/// Each material picks its ore, sheet and rock overlay sprites separately, at random; sprites of the material's own
 	/// shape are sprite_shape_weight times as likely. Rock overlays use the "embed-" state of the same mineral for the
 	/// mining scanner's rockernaut sprite, or embed_fallback if it has none.
@@ -282,7 +283,7 @@ var/datum/matsci_settings/matsci_settings_datum
 		"overlay-plasma" = "crystalline", "overlay-diamond" = "crystalline", "overlay-phazon" = "crystalline",
 	)
 	var/embed_fallback = "embed-iron"
-	/// Wall sprite set (states "<set>0"-"<set>15" and "<set>fwall_*" in minerals.dmi) for each sheet sprite: a material's
+	/// Wall sprite set (states "<set>0"-"<set>15" and "<set>fwall_*" in icons/turf/matsci/walls.dmi) for each sheet sprite: a material's
 	/// walls look like the walls of the mineral its sheets look like. Adamantine and mythril have no walls of their own.
 	var/list/wall_sprites = list(
 		"sheet-iron" = "wall-iron",
